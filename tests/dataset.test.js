@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { FRAME_VALUES, WINDOW_FRAMES } from "../features.js";
-import { BACKGROUND, meanEnergy, prepareDataset, shiftSequence } from "../lstm-model.js";
+import { FRAME_VALUES, MANUAL_VALUES, WINDOW_FRAMES } from "../features.js";
+import { BACKGROUND, meanEnergy, prepareDataset, selectFeatures, shiftSequence } from "../lstm-model.js";
 import { handOf, record } from "./helpers.js";
 
 const wave = () => record((t) => ({ Left: null, Right: handOf("OPEN PALM", { x: 0.5 + Math.sin(t / 150) * 0.12 }) }));
@@ -35,4 +35,13 @@ test("shifting a clip holds the edge frame without motion", () => {
   assert.ok(shifted.subarray(126, 252).every((v) => v === 0));
   assert.deepEqual(shifted.subarray(20 * FRAME_VALUES, 21 * FRAME_VALUES), clip.subarray(10 * FRAME_VALUES, 11 * FRAME_VALUES));
   assert.ok(meanEnergy(shifted) < meanEnergy(clip));
+});
+
+test("model inputs scale velocity and leave positions and the clip alone", () => {
+  const clip = new Float32Array(WINDOW_FRAMES * FRAME_VALUES).fill(0.05);
+  const input = selectFeatures(clip, MANUAL_VALUES);
+  assert.equal(input.length, WINDOW_FRAMES * MANUAL_VALUES);
+  assert.equal(input[125], clip[0]);
+  assert.ok(Math.abs(input[126] - 0.5) < 1e-6);
+  assert.equal(clip[126], clip[0]);
 });

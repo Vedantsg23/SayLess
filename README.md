@@ -2,7 +2,7 @@
 
 SayLess reads sign language through your webcam and turns it into text and speech. It starts with eight sign languages, and you can teach it more signs, or a whole new language, in the browser.
 
-**[Open the live app](https://sayless.vercel.app)** · [Run it yourself](#run-it-yourself) · [Train and share a pack](#train-and-share-a-pack)
+**[Open the live app](https://sayless-jet.vercel.app)** · [Run it yourself](#run-it-yourself) · [Train and share a pack](#train-and-share-a-pack)
 
 ![The page scrolling from its opening scene](assets/readme/page.webp)
 
