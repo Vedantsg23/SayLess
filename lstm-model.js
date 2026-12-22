@@ -14,6 +14,10 @@ export const BACKGROUND = "(NO SIGN)";
 export const MIN_SAMPLES = 3;
 export const MOVING = 0.045;
 
+// Hands move only a few hundredths of a palm per frame, while positions are near
+// 1. Unscaled, the network ignores motion and cannot tell a wave from a held hand.
+const VELOCITY_GAIN = 10;
+
 let loading;
 
 export function loadTensorFlow() {
@@ -135,11 +139,13 @@ export function prepareDataset(sequences, { random = Math.random, copies = 3 } =
   return { labels: [...labels, BACKGROUND], train: shuffle(train, random), validation };
 }
 
-function selectFeatures(frames, numFeatures) {
-  if (numFeatures === FRAME_VALUES) return frames;
+/** Picks the model's inputs and scales velocity up to the size of the positions. */
+export function selectFeatures(frames, numFeatures) {
   const out = new Float32Array(WINDOW_FRAMES * numFeatures);
   for (let i = 0; i < WINDOW_FRAMES; i++) {
-    out.set(frames.subarray(i * FRAME_VALUES, i * FRAME_VALUES + numFeatures), i * numFeatures);
+    const row = i * numFeatures;
+    out.set(frames.subarray(i * FRAME_VALUES, i * FRAME_VALUES + numFeatures), row);
+    for (let k = POSITION_VALUES; k < MANUAL_VALUES; k++) out[row + k] *= VELOCITY_GAIN;
   }
   return out;
 }
