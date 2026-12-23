@@ -91,6 +91,21 @@ export function findFace({ detections }, { videoWidth, videoHeight }) {
   return { x: (box.originX + box.width / 2) / videoHeight, y: (box.originY + box.height / 2) / videoHeight, width: box.width / videoHeight };
 }
 
+/**
+ * False when the browser draws in software, for example with hardware acceleration
+ * switched off. "GPU" tracking still runs there, but about four times slower than
+ * on the CPU, which is too slow to follow J and Z.
+ */
+export function hasGraphicsCard(canvas = document.createElement("canvas")) {
+  const gl = canvas.getContext("webgl2", { failIfMajorPerformanceCaveat: true });
+  if (!gl) return false;
+  // Some browsers hand out a software renderer all the same. Its name gives it away.
+  const names = gl.getExtension("WEBGL_debug_renderer_info");
+  const name = String(gl.getParameter(names ? names.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+  gl.getExtension("WEBGL_lose_context")?.loseContext();
+  return !/swiftshader|llvmpipe|softpipe|software|basic render/i.test(name);
+}
+
 export class HandTracker {
   constructor() {
     this.library = null;
@@ -105,6 +120,7 @@ export class HandTracker {
     this.frameCount = 0;
     this.lastTime = 0;
     this.sides = new HandSides();
+    this.useGraphics = null;
   }
 
   async load() {
@@ -130,6 +146,8 @@ export class HandTracker {
     const build = (delegate) => Task.createFromOptions(this.files, {
       baseOptions: { modelAssetPath, delegate }, runningMode: "VIDEO", ...options
     });
+    this.useGraphics ??= hasGraphicsCard();
+    if (!this.useGraphics) return build("CPU");
     try {
       return await build("GPU");
     } catch (error) {
