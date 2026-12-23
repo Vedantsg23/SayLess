@@ -4,7 +4,7 @@
 import { CueDetector, FrameResampler, SlidingWindow, WINDOW_FRAMES, POSITION_VALUES, FRAME_VALUES, hasHand, motionEnergy, positionVector } from "./features.js";
 import { cleanLabel, createPack, HANDEDNESS, PackRegistry, STATIC_SETS } from "./language-packs.js";
 import { classifyStatic, PoseKNN } from "./static-classifier.js";
-import { BACKGROUND, MIN_SAMPLES, SignModels } from "./lstm-model.js";
+import { BACKGROUND, BUILT_IN_WORDS, MIN_SAMPLES, SignModels } from "./lstm-model.js";
 import { DynamicDecoder, HoldDecoder, MotionGate } from "./decoder.js";
 import { glossToSentence, WORD_BREAK } from "./gloss-translator.js";
 import { countHands, HandTracker } from "./vision.js";
@@ -151,6 +151,20 @@ function useSource(source) {
   $("movement-field").hidden = source !== "sim";
   $("non-manual").disabled = source === "sim";
   resetRecognition();
+  loadBuiltInWords();
+}
+
+/** Fetches the active language's ready-made words the first time tracking needs them. */
+async function loadBuiltInWords() {
+  const { code } = state.pack;
+  if (state.source === "none" || !Object.hasOwn(BUILT_IN_WORDS, code)) return;
+  try {
+    await models.loadBuiltIn(code);
+  } catch (error) {
+    console.error(error);
+    say(`The ready-made ${code} words could not be loaded. Letters and your own signs still work.`);
+  }
+  if (code === state.pack.code) renderPack();
 }
 
 function stopSource() {
@@ -237,7 +251,7 @@ function onTick(vector, frame) {
   // Training can stall the frame loop, which makes a moving hand look held.
   if (state.recording || models.training) return;
 
-  const trained = models.has(state.pack.code);
+  const trained = models.canRead(state.pack.code);
   const wantsStatic = settings.mode === "static" || (settings.mode === "auto" && !moving);
   const wantsDynamic = settings.mode === "dynamic" || (settings.mode === "auto" && moving);
 
@@ -268,10 +282,10 @@ async function readDynamic(time) {
   }
   if (state.tick % 2) return;
   const code = state.pack.code;
-  const probabilities = await models.predict(code, slidingWindow.flatten());
+  const reading = await models.predict(code, slidingWindow.flatten());
   // The language may have changed while the prediction was running.
-  if (!probabilities || code !== state.pack.code || state.recording || state.source === "none") return;
-  const { ranked, commit } = dynamic.push(probabilities, models.meta(code).labels, settings.threshold / 100, time);
+  if (!reading || code !== state.pack.code || state.recording || state.source === "none") return;
+  const { ranked, commit } = dynamic.push(reading.probabilities, reading.labels, settings.threshold / 100, time);
   if (commit) {
     commitToken(commit, "dynamic", time);
     state.staticBlockedUntil = time + dynamic.cooldownMs;
@@ -484,6 +498,7 @@ async function usePack(code) {
     }
     if (turn === switching) renderPack();
   }
+  loadBuiltInWords();
 }
 
 function renderAll() {
@@ -503,10 +518,11 @@ function renderPack() {
   $("handedness").textContent = pack.handedness;
   const badge = $("model-status");
   const meta = models.meta(pack.code);
+  const ready = BUILT_IN_WORDS[pack.code]?.length;
   if (models.training) Object.assign(badge.dataset, { state: "training" });
-  else badge.dataset.state = meta ? "trained" : "untrained";
+  else badge.dataset.state = meta || ready ? "trained" : "untrained";
   const fresh = meta && data.sequences.length !== meta.samples;
-  badge.textContent = models.training ? "Training" : meta ? (fresh ? "Trained, new clips" : "Trained") : "Needs training";
+  badge.textContent = models.training ? "Training" : meta ? (fresh ? "Trained, new clips" : "Trained") : ready ? plural(ready, "ready word") : "Needs training";
 }
 
 /** Every label the pack knows: starters, user additions and imported samples. */
@@ -526,7 +542,7 @@ function renderLabels() {
   if (!labels.includes(state.label)) state.label = labels[0];
   $("labels").replaceChildren(...labels.map((label) => {
     const { clips, poses } = countFor(label);
-    const parts = [plural(clips, "clip")];
+    const parts = [BUILT_IN_WORDS[state.pack.code]?.includes(label) && !clips ? "ready to use" : plural(clips, "clip")];
     if (poses) parts.push(plural(poses, "pose"));
     if (label === BACKGROUND) parts.push("optional");
     const button = make("button", { type: "button" }, label, make("small", { textContent: parts.join(", ") }));

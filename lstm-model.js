@@ -3,6 +3,7 @@
 // Trained, stored and run entirely in the browser with TensorFlow.js.
 
 import { FRAME_VALUES, MANUAL_VALUES, POSITION_VALUES, WINDOW_FRAMES, motionEnergy } from "./features.js";
+import { fromBase64 } from "./storage.js";
 
 const TFJS_URL = "https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js";
 
@@ -36,6 +37,12 @@ export function loadTensorFlow() {
   });
   return loading;
 }
+
+/** Languages that ship with ready-made words. The files are listed in assets/models. */
+export const BUILT_IN_WORDS = {
+  ASL: ["HELLO", "HELP", "NO", "PLEASE", "THANK YOU", "YES"],
+  ISL: ["HELLO", "THANK YOU"]
+};
 
 export const modelUrl = (code) => `indexeddb://sign-lstm-${code}`;
 export const inputSize = (nonManual) => (nonManual ? FRAME_VALUES : MANUAL_VALUES);
@@ -160,18 +167,74 @@ function toTensors(tf, items, labels, numFeatures) {
   return [tf.tensor3d(x, [items.length, WINDOW_FRAMES, numFeatures]), tf.tensor2d(y, [items.length, labels.length])];
 }
 
+/**
+ * Joins the user's own model with the ready-made words. A word both know keeps its
+ * higher score, and "nothing" needs both to agree. When the user's model sees one
+ * of its signs, that wins: a personal sign may look just like a ready-made one.
+ */
+export function mergeReadings(own, builtIn) {
+  if (!own || !builtIn) return own ?? builtIn;
+  const scores = new Map(own.labels.map((label, i) => [label, own.probabilities[i]]));
+  const claimed = own.labels.some((label, i) => label !== BACKGROUND && own.probabilities[i] >= 0.5);
+  builtIn.labels.forEach((label, i) => {
+    const p = builtIn.probabilities[i];
+    if (label === BACKGROUND) scores.set(label, Math.min(scores.get(label) ?? p, p));
+    else if (scores.has(label)) scores.set(label, Math.max(scores.get(label), p));
+    else scores.set(label, claimed ? 0 : p);
+  });
+  return { labels: [...scores.keys()], probabilities: [...scores.values()] };
+}
+
+/** Builds a network here and fills it with weights, or throws if they do not fit. */
+function modelFromWeights(tf, meta, weights) {
+  const model = buildModel(tf, inputSize(meta.nonManual), meta.labels.length);
+  const expected = model.getWeights();
+  const matches = expected.length === weights.length && expected.every((w, i) =>
+    Array.isArray(weights[i].shape) && w.shape.join() === weights[i].shape.join() && w.size === weights[i].values.length);
+  if (!matches) {
+    model.dispose();
+    throw new Error("The model in this file does not match its labels.");
+  }
+  const tensors = weights.map((w) => tf.tensor(w.values, w.shape));
+  model.setWeights(tensors);
+  tensors.forEach((t) => t.dispose());
+  return model;
+}
+
 /* ---------- Classifier ---------- */
 
 /** One loaded model per language, kept in memory so switching is immediate. */
 export class SignModels {
   constructor() {
     this.loaded = new Map();
+    this.builtIn = new Map();
     this.training = null;
     this.busy = false;
   }
 
   has(code) {
     return this.loaded.has(code);
+  }
+
+  /** Loads the words that ship with a language. They are never written to storage. */
+  async loadBuiltIn(code) {
+    if (this.builtIn.has(code) || !Object.hasOwn(BUILT_IN_WORDS, code)) return this.builtIn.has(code);
+    const [tf, response] = await Promise.all([loadTensorFlow(), fetch(`assets/models/${code.toLowerCase()}.json`)]);
+    if (!response.ok) throw new Error(`The ready-made ${code} words could not be downloaded.`);
+    const file = await response.json();
+    if (this.builtIn.has(code)) return true;
+    const weights = file.weights.map((w) => ({ shape: w.shape, values: fromBase64(w.data) }));
+    const meta = { labels: file.labels, nonManual: false };
+    const model = modelFromWeights(tf, meta, weights);
+    // The first run compiles the network, which would otherwise freeze the first sign.
+    tf.tidy(() => { model.predict(tf.zeros([1, WINDOW_FRAMES, MANUAL_VALUES])); });
+    this.builtIn.set(code, { model, meta });
+    return true;
+  }
+
+  /** True when motion can be read, from the user's own model or the built-in one. */
+  canRead(code) {
+    return this.loaded.has(code) || this.builtIn.has(code);
   }
 
   meta(code) {
@@ -252,20 +315,22 @@ export class SignModels {
     if (this.training) this.training.cancelled = true;
   }
 
-  /** Probability per label for a full window, or null when busy or untrained. */
+  /** Labels with a score each for a full window, or null when busy or untrained. */
   async predict(code, windowFrames) {
-    const entry = this.loaded.get(code);
-    if (!entry || this.busy || this.training) return null;
+    const entries = [this.loaded.get(code), this.builtIn.get(code)];
+    if (!entries.some(Boolean) || this.busy || this.training) return null;
     this.busy = true;
     const tf = globalThis.tf;
-    const numFeatures = inputSize(entry.meta.nonManual);
-    const output = tf.tidy(() => entry.model.predict(
-      tf.tensor3d(selectFeatures(windowFrames, numFeatures), [1, WINDOW_FRAMES, numFeatures])
-    ));
+    const outputs = entries.map((entry) => entry && tf.tidy(() => {
+      const { model, meta } = entry;
+      const numFeatures = inputSize(meta.nonManual);
+      return model.predict(tf.tensor3d(selectFeatures(windowFrames, numFeatures), [1, WINDOW_FRAMES, numFeatures]));
+    }));
     try {
-      return await output.data();
+      const scores = await Promise.all(outputs.map((o) => o?.data()));
+      return mergeReadings(...scores.map((s, i) => s && { labels: entries[i].meta.labels, probabilities: Array.from(s) }));
     } finally {
-      output.dispose();
+      outputs.forEach((o) => o?.dispose());
       this.busy = false;
     }
   }
@@ -283,17 +348,7 @@ export class SignModels {
    */
   async importWeights(code, meta, weights) {
     const tf = await loadTensorFlow();
-    const model = buildModel(tf, inputSize(meta.nonManual), meta.labels.length);
-    const expected = model.getWeights();
-    const matches = expected.length === weights.length && expected.every((w, i) =>
-      Array.isArray(weights[i].shape) && w.shape.join() === weights[i].shape.join() && w.size === weights[i].values.length);
-    if (!matches) {
-      model.dispose();
-      throw new Error("The model in this file does not match its labels.");
-    }
-    const tensors = weights.map((w) => tf.tensor(w.values, w.shape));
-    model.setWeights(tensors);
-    tensors.forEach((t) => t.dispose());
+    const model = modelFromWeights(tf, meta, weights);
     await model.save(modelUrl(code));
     this.unload(code);
     this.loaded.set(code, { model, meta });
