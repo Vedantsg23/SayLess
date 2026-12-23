@@ -25,6 +25,7 @@ const POSE_SAMPLES = 12;
 const CAPTION_CONFIDENCE = 0.5;
 const CAPTION_STALE_MS = 250;
 const CAPTION_COMMIT_MS = 1300;
+const CAPTION_TRAIL_MS = 1000;
 const SENTENCE_PAUSE_MS = 1800;
 const MIN_STROKE_CONFIDENCE = 0.9;
 const STROKE_START_MS = 2500;
@@ -79,6 +80,8 @@ const state = {
   sentenceVersion: 0,
   rewritten: new Map(),
   caption: null,
+  /** Where the hands were in the last moments, for a word that is read after they have dropped. */
+  spots: [],
   side: null,
   handSeenAt: 0,
   cue: "neutral",
@@ -236,6 +239,7 @@ function resetRecognition() {
   trail.clear();
   caption.clear();
   state.caption = null;
+  state.spots = [];
   gate.reset();
   hold.reset();
   dynamic.reset();
@@ -346,7 +350,7 @@ function readStrokes(frame) {
 async function readDynamic(time) {
   const tooFew = !models.seesEnough(state.pack.code, slidingWindow);
   if (!slidingWindow.full || tooFew) {
-    showReading("dynamic", tooFew ? "No hand" : "Filling window", "Needs 30 frames with a hand in view", 0);
+    showReading("dynamic", tooFew ? "No hand" : "Filling window", "Keep the hand that signs in view for a second", 0);
     return;
   }
   if (state.tick % 2) return;
@@ -430,14 +434,28 @@ function captionHands(hands) {
   return state.side === null || together ? [main, other] : [main];
 }
 
+/** Hands to write above. Once they have left the picture, that is where they last signed: the highest recent spot. */
+function captionPlace() {
+  const { hands, time } = state.frame;
+  const seen = captionHands(hands);
+  if (seen.length) {
+    state.spots = state.spots.filter((spot) => time - spot.time < CAPTION_TRAIL_MS);
+    state.spots.push({ time, hands: seen });
+    return seen;
+  }
+  const height = (spot) => Math.min(...spot.hands.map((hand) => hand.points[9].y));
+  return state.spots.reduce((best, spot) => (!best || height(spot) < height(best) ? spot : best), null)?.hands ?? [];
+}
+
 function drawCaption(ctx, project, box) {
   const now = state.frame.time;
+  const place = captionPlace();
   if (state.caption && now > state.caption.until) state.caption = null;
   if (!state.caption) return caption.clear();
   // Keep clear of the small readouts along the top.
   const hud = document.querySelector(".hud.top");
   const top = Math.max(box.top, hud ? hud.offsetTop + hud.offsetHeight : 0) + 6;
-  caption.draw(ctx, captionHands(state.frame.hands).map((hand) => hand.points.map(project)), { ...box, top, height: box.top + box.height - top }, state.caption);
+  caption.draw(ctx, place.map((hand) => hand.points.map(project)), { ...box, top, height: box.top + box.height - top }, state.caption);
 }
 
 const cells = Array.from({ length: WINDOW_FRAMES }, () => $("window-cells").appendChild(document.createElement("i")));
