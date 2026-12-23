@@ -30,9 +30,9 @@ export const BUILT_IN_PACKS = [
       "HELLO", "THANK YOU", "PLEASE", "YES", "NO", "HELP", "BABY", "BAD", "BATHROOM", "BOOK", "BYE",
       "CAN", "CAR", "COFFEE", "COLD", "DAD", "DOCTOR", "DRINK", "EAT", "FINISH", "FRIEND", "GO",
       "HAPPY", "HAVE", "HE/SHE", "HOME", "HOW", "HUNGRY", "LIKE", "LOVE", "ME/MY", "MILK", "MOM",
-      "MORE", "NEED", "NIGHT", "NOT", "NOW", "PLAY", "READ", "SAD", "SEE", "SICK", "SLEEP", "STOP",
-      "STORE", "THIRSTY", "TIRED", "TOMORROW", "WAIT", "WANT", "WATER", "WE", "WHAT", "WHERE", "WHO",
-      "WHY", "WORK", "YESTERDAY", "YOU", "SORRY", "I LOVE YOU"
+      "MORE", "MORNING", "NEED", "NIGHT", "NOT", "NOW", "PLAY", "READ", "SAD", "SEE", "SICK", "SLEEP",
+      "STOP", "STORE", "THIRSTY", "TIRED", "TOMORROW", "WAIT", "WANT", "WATER", "WE", "WHAT", "WHERE",
+      "WHO", "WHY", "WORK", "YESTERDAY", "YOU", "SORRY", "I LOVE YOU"
     ]
   },
   {

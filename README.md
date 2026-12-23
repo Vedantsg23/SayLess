@@ -44,7 +44,7 @@ SayLess watches your hands through an ordinary webcam, turns what you sign into 
 | | |
 | --- | --- |
 | **Letters and handshapes** | The full ASL alphabet, J and Z included, and held shapes are read as soon as the webcam opens. |
-| **Ready-made words** | 59 words in ASL and two in ISL work with no recording. |
+| **Ready-made words** | 60 words in ASL and two in ISL work with no recording. |
 | **Lessons** | A Learn page teaches alphabets and words in all eight languages, with webcam practice and a quiz. |
 | **Your own signs** | Record a moving sign a few times and train a small network on it in the browser. |
 | **Either hand, or both** | Sign with your left hand, your right hand or both. Two-handed letters, such as the British and Indian vowels, are read too. |
@@ -106,7 +106,7 @@ Raise **Confidence needed** if you see wrong signs, or lower it if signs are mis
 
 ![Two drawn signers show HELLO in American and THANK YOU in Indian Sign Language](assets/readme/learn.webp)
 
-**Learn** in the menu opens `learn.html`. Pick a language and a lesson, watch the sign, slow it down or mirror it, then copy it in front of your webcam. Progress is kept in your browser.
+**Learn** in the menu opens `learn.html`. Pick a language and a lesson, watch the sign, slow it down or mirror it, then copy it in front of your webcam. In ASL the camera checks the whole alphabet, including J and Z, which you draw in the air. Progress is kept in your browser.
 
 | Pack | What is taught | Shown as |
 | --- | --- | --- |
@@ -169,21 +169,22 @@ To rebuild the networks, see `tools/train-letters.py`.
 
 ## Ready-made words
 
-### ASL: 59 words
+### ASL: 60 words
 
 | How often it is read | Words |
 | --- | --- |
-| 9 in 10 or better | BATHROOM, BYE, COFFEE, DOCTOR, DRINK, HAPPY, HAVE, LIKE, ME/MY, NEED, NO, PLEASE, READ, THANK YOU, THIRSTY, TIRED, WANT, WHERE, WHO, YESTERDAY |
-| 7 to 9 in 10 | BABY, CAN, CAR, FINISH, FRIEND, HELLO, HOME, HUNGRY, MILK, MORE, NOW, PLAY, SAD, SEE, SLEEP, STORE, WAIT, WATER, WE, WORK, YES |
-| Half to 7 in 10 | BAD, BOOK, COLD, DAD, GO, HE/SHE, HELP, HOW, LOVE, MOM, NOT, SICK, STOP, TOMORROW, WHAT |
-| Less than half | EAT, NIGHT, WHY |
+| 9 in 10 or better | BATHROOM, BYE, COFFEE, DOCTOR, DRINK, HAPPY, HAVE, HELLO, HOME, ME/MY, NEED, NO, PLEASE, READ, SEE, SLEEP, STORE, THANK YOU, TIRED, WANT, WATER, WE, WHO |
+| 7 to 9 in 10 | BABY, CAN, CAR, COLD, DAD, FINISH, FRIEND, HELP, HOW, HUNGRY, LIKE, LOVE, MILK, MORE, MORNING, NIGHT, NOT, NOW, PLAY, THIRSTY, WAIT, WHAT, WHERE, WORK, YES |
+| Half to 7 in 10 | BOOK, EAT, MOM, SAD, STOP, TOMORROW, WHY, YESTERDAY |
+| Less than half | BAD, GO, HE/SHE, SICK |
 
-Measured on 651 clips from ten people the network never saw, at the default 80% threshold: **80% were read correctly, 9% were read as another word**, and the rest were not read. Each word has only 8 to 16 test clips, so take the groups as a guide.
+Measured on 666 clips from ten people the network never saw, at the default 80% threshold: **81% were read correctly, 7% were read as another word**, and the rest were not read. Each word has only 8 to 16 test clips, so take the groups as a guide.
 
-- **Either hand works.** With both hands making the sign, 76% were read. With the other hand resting in view, 74%.
-- **Whole sentences are harder.** In 206 runs of three signs, 84% of the signs were read, one wrong word was added in every two runs, and 43% came out exactly right.
-- **It guesses at signs it does not know.** 47% of clips of other signs were read as one of these words, and 62% for signs it never met in training. Keep to the words above, or record your own.
-- **YOU is not included**, because the source has no recordings of it. Record it under **Train Language Pack**, along with SORRY. GOOD, HOT, SCHOOL and MORNING were left out because they were mixed up with other words.
+- **Either hand works.** With both hands making the sign, 80% were read. With the other hand resting in view, 77%.
+- **Whole sentences are harder.** In 202 runs of three signs, 86% of the signs were read, one wrong word was added in every four runs, and 53% came out exactly right.
+- **It still guesses at some signs it does not know.** 23% of clips of other signs were read as one of these words, and 39% for signs it never met in training. Keep to the words above, or record your own.
+- **SICK is often read as WHY.** The two look alike, so check it before you speak the sentence.
+- **YOU is not included**, because the source has no recordings of it. Record it under **Train Language Pack**, along with SORRY. GOOD, HOT and SCHOOL were left out because they were mixed up with other words.
 
 ### ISL: 2 words
 
@@ -223,7 +224,7 @@ Tips: face the light, keep your shoulders in view, and add clips from more peopl
 1. **Track.** MediaPipe finds 21 points on each hand in every webcam frame.
 2. **Normalize.** Points are measured from the wrist and scaled to the hand, so distance from the camera does not matter. Speed is added, and frames are resampled to a steady 30 a second.
 3. **Classify.** A still hand goes to the handshape classifier: a small network for ASL letters, rules for the other languages, and nearest neighbours for poses you record. J and Z are read from the path of the hand. A moving hand goes to the word networks, which look at the last 30 frames.
-4. **Decide.** Five predictions are averaged, and a sign must pass the confidence threshold. Letters must be held for 800 ms, and a 1.5 second pause prevents repeats.
+4. **Decide.** Five predictions are averaged, and a sign must pass the confidence threshold. Letters must be held for 800 ms, and the same word is added again only after its sign has ended.
 5. **Speak.** The signs are rewritten as a sentence and read aloud. Without a key, grammar rules in the browser put English words in order, and add tense, articles and question marks. Other languages list the words.
 
 ![A waving hand fills the 30 frame window and is read as HELLO](assets/readme/motion.svg)
@@ -242,7 +243,7 @@ flowchart LR
   ai --> v
 ```
 
-The network is an LSTM of 64 units, an LSTM of 32, a dense layer of 32 and a softmax, trained with Adam at 0.001. It also learns a "no sign" class, so a resting hand is not forced into a word. The ready-made ASL words use a larger one, of 96 and 64 units. It follows whichever hand moves most, turns a left hand into a right one, and also sees where that hand is next to the face, because MOM and DAD differ only in that.
+The network is an LSTM of 64 units, an LSTM of 32, a dense layer of 32 and a softmax, trained with Adam at 0.001. It also learns a "no sign" class, so a resting hand is not forced into a word. The ready-made ASL words use a different one, which looks for short movements with three layers of 96 filters. It also learned about 350 other signs, so that it can ignore them. It follows whichever hand moves most, turns a left hand into a right one, and also sees where that hand is next to the face, because MOM and DAD differ only in that.
 
 ## Privacy
 
