@@ -43,7 +43,7 @@ SayLess watches your hands through an ordinary webcam, turns what you sign into 
 | | |
 | --- | --- |
 | **Letters and handshapes** | The full ASL alphabet, J and Z included, and held shapes are read as soon as the webcam opens. |
-| **Ready-made words** | @N@ words in ASL and two in ISL work with no recording. |
+| **Ready-made words** | 59 words in ASL and two in ISL work with no recording. |
 | **Your own signs** | Record a moving sign a few times and train a small network on it in the browser. |
 | **Either hand, or both** | Sign with your left hand, your right hand or both. Two-handed letters, such as the British and Indian vowels, are read too. |
 | **Text above your hand** | The letter or word being read is written above the hand that signs it, and turns green when it is added. |
@@ -140,25 +140,34 @@ To rebuild the networks, see `tools/train-letters.py`.
 
 ## Ready-made words
 
-| Pack | Word | Recognized | Tested on |
-| --- | --- | --- | --- |
-| ASL | PLEASE | 100% | 60 clips |
-| ASL | YES | 88% | 60 clips |
-| ASL | NO | 83% | 60 clips |
-| ASL | HELLO | 73% | 60 clips |
-| ASL | THANK YOU | 72% | 60 clips |
-| ASL | HELP | 71% | 48 clips |
-| ISL | THANK YOU | 86% | 21 clips |
-| ISL | HELLO | 71% | 21 clips |
+### ASL: 59 words
 
-These are clips played through the app's own features, network and decoder at the default 80% threshold, from people the network was not trained on. None of these words was read as another. Most ASL misses are phone clips where the hand is in view for too short a time.
+| How often it is read | Words |
+| --- | --- |
+| 9 in 10 or better | BATHROOM, BYE, COFFEE, DOCTOR, DRINK, HAPPY, HAVE, LIKE, ME/MY, NEED, NO, PLEASE, READ, THANK YOU, THIRSTY, TIRED, WANT, WHERE, WHO, YESTERDAY |
+| 7 to 9 in 10 | BABY, CAN, CAR, FINISH, FRIEND, HELLO, HOME, HUNGRY, MILK, MORE, NOW, PLAY, SAD, SEE, SLEEP, STORE, WAIT, WATER, WE, WORK, YES |
+| Half to 7 in 10 | BAD, BOOK, COLD, DAD, GO, HE/SHE, HELP, HOW, LOVE, MOM, NOT, SICK, STOP, TOMORROW, WHAT |
+| Less than half | EAT, NIGHT, WHY |
 
-- **ASL** comes from ten test signers. Of 240 clips of other signs, 9% wrongly added a word. GOOD, for example, can be read as THANK YOU.
-- **ISL is an early version.** Its source has 21 clips a word from only about six people, and signs differ between regions of India. Signers were told apart by recording order, because the source does not name them. The words were mostly missed for one group of clips. About 4% of other signs wrongly added a word.
+Measured on 651 clips from ten people the network never saw, at the default 80% threshold: **80% were read correctly, 9% were read as another word**, and the rest were not read. Each word has only 8 to 16 test clips, so take the groups as a guide.
+
+- **Either hand works.** With both hands making the sign, 76% were read. With the other hand resting in view, 74%.
+- **Whole sentences are harder.** In 206 runs of three signs, 84% of the signs were read, one wrong word was added in every two runs, and 43% came out exactly right.
+- **It guesses at signs it does not know.** 47% of clips of other signs were read as one of these words, and 62% for signs it never met in training. Keep to the words above, or record your own.
+- **YOU is not included**, because the source has no recordings of it. Record it under **Train Language Pack**, along with SORRY. GOOD, HOT, SCHOOL and MORNING were left out because they were mixed up with other words.
+
+### ISL: 2 words
+
+| Word | Recognized | Tested on |
+| --- | --- | --- |
+| THANK YOU | 86% | 21 clips |
+| HELLO | 71% | 21 clips |
+
+**ISL is an early version.** Its source has 21 clips a word from only about six people, and signs differ between regions of India. Signers were told apart by recording order, because the source does not name them. The words were mostly missed for one group of clips. About 4% of other signs wrongly added a word.
 
 Your own recordings are used alongside these words, and win when a sign matches both. To improve a ready-made word, record it under **Train Language Pack** and train.
 
-Words left out: GOOD MORNING in ISL was often confused with GOOD AFTERNOON. No recordings with a suitable licence were found for SORRY in ASL, or for WATER, HELP, YES and NO in ISL. I LOVE YOU and NAMASTE work as held poses.
+Words left out: GOOD MORNING in ISL was often confused with GOOD AFTERNOON. No recordings with a suitable licence were found for WATER, HELP, YES and NO in ISL. I LOVE YOU and NAMASTE work as held poses.
 
 To rebuild the networks, see `tools/extract-hands.py` and `tools/train-words.js`.
 
@@ -312,7 +321,7 @@ Hand tracking by [MediaPipe](https://ai.google.dev/edge/mediapipe), training by 
 The ready-made words were trained on hand positions taken from two datasets, both licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). No video from either is included.
 
 - **ASL:** [PopSign ASL v2.1](https://signdata.cc.gatech.edu), by Thad Starner, Rohit Sridhar, Matthew So, Gururaj Deshpande and colleagues at the Georgia Institute of Technology and the Deaf Professional Arts Network.
-- **ISL:** [INCLUDE](https://zenodo.org/records/4010759), by Sridhar et al., AI4Bharat, ACM Multimedia 2020. This network also started from the ASL one.
+- **ISL:** [INCLUDE](https://zenodo.org/records/4010759), by Sridhar et al., AI4Bharat, ACM Multimedia 2020. This network also started from an earlier ASL one.
 
 The ASL alphabet was trained on hand positions from these sources. No pictures or video are included.
 

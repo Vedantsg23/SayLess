@@ -15,7 +15,11 @@
 // words out, and keeps them as signs to ignore.
 //
 // The shipped files were made with:
-//   ASL  @ASL@
+//   ASL  INPUT=one-hand UNITS=96,64 OTHER=6 WORD=8 THRESHOLDS=0.8 on 6,911 clips:
+//        EPOCHS=16, then EPOCHS=8 with START_FROM the first file, then EPOCHS=10
+//        with START_FROM the second and --final. ME was renamed ME/MY afterwards.
+//        Words with few clips or many mix-ups were left out with DROP, and the
+//        clips of GOOD were removed, because it looks like THANK YOU.
 //   ISL  EPOCHS=8 OTHER=4 WORD=24 START_FROM=asl.json, --final. Clips carry a
 //        "fold" number per signer, and FOLD=0 to 4 leaves one out to measure.
 // The optional TFJS_FROM is a package.json next to an installed tfjs-node.
