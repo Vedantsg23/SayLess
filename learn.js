@@ -270,7 +270,8 @@ const poses = new PoseKNN();
 const resampler = new FrameResampler();
 const recent = new SlidingWindow();
 const gate = new MotionGate();
-const hold = new HoldDecoder();
+// Practice only accepts a clear letter.
+const hold = new HoldDecoder({ unsure: 0 });
 const words = new DynamicDecoder({ ignore: BACKGROUND });
 const strokes = new StrokeDecoder();
 
