@@ -15,7 +15,7 @@ const MAX_GLOSS = 300;
 // Only these files are public. Serving the whole folder would expose .env.
 const PUBLIC_FILES = [
   "index.html", "studio.html", "style.css", "studio.css", "app.js", "landing.js", "signer.js", "language-packs.js", "features.js", "static-classifier.js",
-  "lstm-model.js", "gloss-translator.js", "decoder.js", "storage.js", "vision.js", "overlay.js", "hand-model.js",
+  "lstm-model.js", "letter-model.js", "letter-motion.js", "gloss-translator.js", "decoder.js", "storage.js", "vision.js", "overlay.js", "hand-model.js",
   "sim-source.js"
 ];
 
