@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import * as f from "../features.js";
 import { handOf } from "./helpers.js";
+import { HandSides } from "../vision.js";
 
 const frame = (time, right, left = null) => ({ time, hands: { Left: left, Right: right }, nonManual: null });
 
@@ -88,4 +89,24 @@ test("facial cues: raised brows ask, a head shake negates", () => {
   assert.equal(run(() => face(0.7, 0)), "question");
   assert.equal(run((t) => face(0.1, Math.sin(t / 110) * 0.15)), "negation");
   assert.equal(run((t) => face(0.1, t / 6000)), "neutral");
+});
+
+test("a hand keeps its side when the tracker misnames a frame", () => {
+  const sides = new HandSides();
+  const at = (x) => Array.from({ length: 21 }, (_, i) => ({ x: x + i * 0.005, y: 0.5 - i * 0.005, z: 0 }));
+  const one = (side, x) => ({ Left: null, Right: null, [side]: { side, points: at(x) } });
+  const names = ["Right", "Right", "Right", "Left", "Right", "Left", "Right"];
+  names.forEach((name, i) => {
+    const out = sides.push(one(name, 0.5 + i * 0.02), i * 33);
+    assert.ok(out.Right && !out.Left, `frame ${i}`);
+    assert.equal(out.Right.side, "Right");
+  });
+  // A wrong first guess is put right, and a second hand gets the free side.
+  sides.reset();
+  let out;
+  for (let i = 0; i < 12; i++) out = sides.push(one(i < 2 ? "Left" : "Right", 0.5), i * 33);
+  assert.ok(out.Right && !out.Left);
+  out = sides.push({ Left: { side: "Left", points: at(1.2) }, Right: { side: "Right", points: at(0.5) } }, 12 * 33);
+  assert.equal(out.Right.points[0].x, 0.5);
+  assert.equal(out.Left.points[0].x, 1.2);
 });

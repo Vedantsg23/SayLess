@@ -25,29 +25,44 @@ export class ProbabilitySmoother {
   }
 }
 
+/** A word that falls below this is over, and may be signed again. */
+const RELEASE_CONFIDENCE = 0.3;
+
 /**
  * Commits a word when the smoothed confidence is high. The same word needs a long
- * pause before it counts again, but the next word of a sentence only a short one.
+ * pause before it counts again, and has to end in between, but the next word of a sentence only a short one.
  */
 export class DynamicDecoder {
-  constructor({ cooldownMs = 1500, nextWordMs = 700, ignore = null } = {}) {
+  constructor({ cooldownMs = 1500, nextWordMs = 700, maxGapMs = 600, ignore = null } = {}) {
     this.cooldownMs = cooldownMs;
+    this.maxGapMs = maxGapMs;
     this.nextWordMs = nextWordMs;
     this.ignore = ignore;
     this.smoother = new ProbabilitySmoother();
     this.last = null;
+    this.seenAt = 0;
+    this.released = true;
     this.readyAt = 0;
   }
 
   /** Returns { ranked, commit }. `commit` is a label or null. */
   push(probabilities, labels, threshold, time) {
+    // After a rest, scores from before it would add the last word a second time.
+    if (time - this.seenAt > this.maxGapMs) {
+      this.smoother.clear();
+      this.released = true;
+    }
+    this.seenAt = time;
     const smoothed = this.smoother.push(Array.from(probabilities));
     const ranked = labels.map((label, i) => ({ label, confidence: smoothed[i] }))
       .sort((a, b) => b.confidence - a.confidence);
     const [top] = ranked;
     const readyAt = top.label === this.last ? this.readyAt : this.readyAt - this.cooldownMs + this.nextWordMs;
-    if (this.smoother.full && time >= readyAt && top.label !== this.ignore && top.confidence >= threshold) {
+    // Many signs repeat their movement, so the same word needs a rest or another sign in between.
+    if (this.smoother.full && smoothed[labels.indexOf(this.last)] < RELEASE_CONFIDENCE) this.released = true;
+    if (this.smoother.full && time >= readyAt && (top.label !== this.last || this.released) && top.label !== this.ignore && top.confidence >= threshold) {
       this.last = top.label;
+      this.released = false;
       this.readyAt = time + this.cooldownMs;
       this.smoother.clear();
       return { ranked, commit: top.label };
@@ -69,6 +84,8 @@ export class DynamicDecoder {
   reset() {
     this.smoother.clear();
     this.last = null;
+    this.seenAt = 0;
+    this.released = true;
     this.readyAt = 0;
   }
 }
@@ -110,6 +127,7 @@ export class HoldDecoder {
     this.label = null;
     this.since = 0;
     this.seenAt = 0;
+    this.released = true;
     this.done = false;
   }
 }
