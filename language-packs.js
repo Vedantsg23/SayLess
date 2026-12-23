@@ -23,7 +23,9 @@ export const BUILT_IN_PACKS = [
   {
     code: "ASL", flag: "🇺🇸", name: "American Sign Language", region: "United States, Canada",
     handedness: "1-Hand", locales: ["en-US"],
-    staticSigns: { ...ONE_HANDED, "I LOVE YOU": "I LOVE YOU" }, twoHandedSigns: false,
+    // Every letter is read by the trained alphabet in letter-model.js. These rules
+    // add the gestures, and cover the easy letters until it has loaded.
+    staticSigns: { ...ONE_HANDED, FIST: "S", "I LOVE YOU": "I LOVE YOU" }, twoHandedSigns: false,
     words: ["HELLO", "THANK YOU", "PLEASE", "YES", "NO", "HELP", "SORRY", "I LOVE YOU"]
   },
   {

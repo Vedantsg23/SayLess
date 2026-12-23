@@ -212,9 +212,30 @@ export class PoseKNN {
   }
 }
 
-/** Recorded poses win when they are a good match, otherwise the rules decide. */
-export function classifyStatic(hands, vector, pack, knn) {
+/** Shapes that are not letters, so the rules keep reading them beside a trained alphabet. */
+const GESTURES = ["OPEN PALM", "THUMBS UP", "I LOVE YOU"];
+
+/** What a trained alphabet sees in one hand, unless it clearly makes a gesture instead. */
+function readLetter(hand, pack, letters) {
+  if (!hand) return null;
+  const letter = letters.read(hand);
+  const scores = scoreShapes(hand);
+  const gesture = GESTURES.filter((g) => pack.staticSigns[g]).sort((a, b) => scores[b] - scores[a])[0];
+  if (gesture && scores[gesture] >= 0.8 && scores[gesture] > (letter?.confidence ?? 0)) {
+    return { label: pack.staticSigns[gesture], shape: gesture, confidence: scores[gesture], source: "rule", side: hand.side };
+  }
+  return letter && { ...letter, side: hand.side };
+}
+
+/**
+ * Recorded poses win when they are a good match. Otherwise the trained alphabet
+ * decides, or the rules for languages without one.
+ */
+export function classifyStatic(hands, vector, pack, knn, letters = null) {
   const learned = knn.classify(vector);
   if (learned && learned.confidence >= 0.6) return learned;
-  return classifyRules(hands, pack) ?? learned;
+  const builtIn = letters
+    ? chooseHand(hands, readLetter(hands.Left, pack, letters), readLetter(hands.Right, pack, letters))
+    : classifyRules(hands, pack);
+  return builtIn ?? learned;
 }

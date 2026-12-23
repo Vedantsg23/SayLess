@@ -55,6 +55,13 @@ export class DynamicDecoder {
     return { ranked, commit: null };
   }
 
+  /** Reads no word at all for a full cooldown. */
+  pause(time) {
+    this.smoother.clear();
+    this.last = null;
+    this.readyAt = time + 2 * this.cooldownMs - this.nextWordMs;
+  }
+
   cooldown(time) {
     return Math.max(0, Math.min(1, (this.readyAt - time) / this.cooldownMs));
   }
@@ -68,15 +75,18 @@ export class DynamicDecoder {
 
 /** Commits a pose once it has been held steady. It must be released to repeat. */
 export class HoldDecoder {
-  constructor({ holdMs = 800, graceMs = 160 } = {}) {
+  constructor({ holdMs = 800, graceMs = 160, slack = 0.25 } = {}) {
     this.holdMs = holdMs;
+    this.slack = slack;
     this.graceMs = graceMs;
     this.reset();
   }
 
   /** `reading` is { label, confidence } or null. Returns { progress, commit }. */
   push(reading, threshold, time) {
-    const label = reading && reading.confidence >= threshold ? reading.label : null;
+    // A hold has to start clearly. Tracking noise after that does not restart it.
+    const needed = reading && reading.label === this.label ? threshold - this.slack : threshold;
+    const label = reading && reading.confidence >= needed ? reading.label : null;
     if (label && label === this.label) {
       this.seenAt = time;
     } else if (this.label && time - this.seenAt <= this.graceMs) {
