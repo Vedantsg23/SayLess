@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { BUILT_IN_PACKS } from "../language-packs.js";
 import { BACKGROUND, BUILT_IN_WORDS, foldOthers, inputSize, mergeReadings } from "../lstm-model.js";
-import { fromBase64 } from "../storage.js";
+import { fromBase64, fromHalfBase64 } from "../storage.js";
 
 const lstmShapes = ({ labels: { length: n }, units: [first, second] = [64, 32] }, inputs) => [
   [inputs, first * 4], [first, first * 4], [first * 4],
@@ -25,9 +25,17 @@ for (const [code, words] of Object.entries(BUILT_IN_WORDS)) {
     for (const word of words) assert.ok(pack.words.includes(word), word);
     const inputs = inputSize({ oneHand: file.input === "one-hand" });
     assert.deepEqual(file.weights.map((w) => w.shape), file.network === "motion" ? motionShapes(file, inputs) : lstmShapes(file, inputs));
-    for (const w of file.weights) fromBase64(w.data, w.shape.reduce((a, b) => a * b, 1));
+    for (const w of file.weights) (file.half ? fromHalfBase64 : fromBase64)(w.data, w.shape.reduce((a, b) => a * b, 1));
   });
 }
+
+test("half-size numbers are read back", () => {
+  // 1, -2, 0.333, 0 and the smallest number, as IEEE half floats.
+  const stored = btoa(String.fromCharCode(0x00, 0x3c, 0x00, 0xc0, 0x55, 0x35, 0x00, 0x00, 0x01, 0x00));
+  assert.deepEqual([...fromHalfBase64(stored, 5)].map((v) => Number(v.toFixed(9))), [1, -2, 0.333251953, 0, 0.00000006].map((v) => Number(v.toFixed(9))));
+  assert.throws(() => fromHalfBase64(stored, 4));
+  assert.throws(() => fromHalfBase64(btoa(String.fromCharCode(0x00, 0x7c))));
+});
 
 const reading = (scores) => ({ labels: Object.keys(scores), probabilities: Object.values(scores) });
 const builtIn = reading({ HELLO: 0.9, YES: 0.05, [BACKGROUND]: 0.05 });

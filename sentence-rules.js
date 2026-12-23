@@ -8,7 +8,7 @@ const list = (text) => new Set(text.split(","));
 const TIMES = {
   NOW: ["now", "present"], TODAY: ["today", null], TOMORROW: ["tomorrow", "future"], YESTERDAY: ["yesterday", "past"],
   LATER: ["later", "future"], TONIGHT: ["tonight", "future"], MORNING: ["in the morning", null], NIGHT: ["at night", null],
-  AGAIN: ["again", null], OUTSIDE: ["outside", null]
+  AGAIN: ["again", null], OUTSIDE: ["outside", null], FIRST: ["first", null]
 };
 const SUBJECTS = {
   ME: "I", I: "I", "ME/MY": "I", MY: "I", YOU: "you", HE: "he", SHE: "she", "HE/SHE": "they", THEY: "they", WE: "we", US: "we"
@@ -20,7 +20,7 @@ const QUESTIONS = { WHAT: "what", WHERE: "where", WHEN: "when", WHO: "who", WHY:
 const GREETINGS = { HELLO: "Hello", HI: "Hi", NAMASTE: "Namaste", BYE: "Goodbye", GOODBYE: "Goodbye", YES: "Yes", SORRY: "Sorry" };
 const PHRASES = [
   ["GOOD MORNING", "Good morning"], ["GOOD NIGHT", "Good night"], ["THANK YOU", "Thank you"], ["I LOVE YOU", "I love you"],
-  ["NICE MEET YOU", "Nice to meet you"]
+  ["NICE MEET YOU", "Nice to meet you"], ["NICE SEE YOU", "Nice to see you"]
 ];
 
 // Verb: past, and how it joins the word after it.
@@ -44,6 +44,7 @@ const RELATIVES = list("MOM,DAD,FRIEND,BABY,BROTHER,SISTER,DOCTOR,DOG,CAT,CAR,BO
 const FAMILY = list("MOM,DAD,GRANDMA,GRANDPA,AUNT,UNCLE,BROTHER,SISTER");
 const MANY = list("PEOPLE,POLICE");
 const ANIMALS = list("DOG,CAT,BIRD,FISH");
+const MACHINES = list("COMPUTER,PHONE,CAR,BUS");
 const AMOUNTS = list("ALL,MANY");
 const PLACES = list("STORE,SCHOOL,BATHROOM,DOCTOR,HOUSE");
 const UNCOUNTED = list("WATER,COFFEE,MILK,FOOD,MONEY,HELP,TIME,WORK,TEA,MORE,CHOCOLATE,PIZZA,LUNCH,RAIN,SNOW");
@@ -70,6 +71,7 @@ const plural = (name) => ({ child: "children", man: "men", woman: "women", perso
 function thing(word, { owner, adjective, amount, after, subject = false } = {}) {
   const name = word.toLowerCase();
   if (amount) return `${amount.toLowerCase()} ${amount === "ALL" && owner ? `${owner} ` : ""}${adjective ? `${adjective.toLowerCase()} ` : ""}${UNCOUNTED.has(word) || MANY.has(word) ? name : plural(name)}`;
+  if (word === "NOTHING") return name;
   const said = adjective ? `${adjective.toLowerCase()} ${name}` : name;
   if (word === "HOME" && !owner) return subject ? "home" : ["GO", "COME"].includes(after) ? "home" : "a home";
   if (owner) return `${owner} ${said}`;
@@ -100,7 +102,8 @@ function parse(words) {
   let owner = null;
   let amount = null;
   // "ME BOOK READ" is about me reading, not about my book.
-  const doesIt = (i) => words.slice(i + 2).some((w) => VERBS[w]) && !PEOPLE.has(words[i + 1]) && !["DOG", "CAT"].includes(words[i + 1]);
+  const doesIt = (i) => words.slice(i + 2).some((w) => VERBS[w]) && !PEOPLE.has(words[i + 1]) && !["DOG", "CAT"].includes(words[i + 1])
+    && !(MACHINES.has(words[i + 1]) && ["WORK", "STOP"].includes(words[i + 2]));
   // MOM HELP ME: the person before the verb does it, to the one named after it.
   const firstVerb = words.findIndex((w) => VERBS[w]);
   const doer = firstVerb > 0 && !words.slice(0, firstVerb).some((w) => SUBJECTS[w] && !OWNER_SIGNS[w])
@@ -144,7 +147,7 @@ function parse(words) {
   // With no pronoun, a person or an owned thing before the verb does the action.
   if (!p.subject) {
     const verbAt = words.findIndex((w) => VERBS[w]);
-    const k = p.nouns.findIndex((n) => !n.text && (p.verbs.length ? PEOPLE.has(n.word) || ANIMALS.has(n.word) || n.owner || !isKnown(n.word) : true)
+    const k = p.nouns.findIndex((n) => !n.text && (p.verbs.length ? PEOPLE.has(n.word) || ANIMALS.has(n.word) || (MACHINES.has(n.word) && ["WORK", "STOP"].includes(p.verbs[0])) || n.owner || !isKnown(n.word) : true)
       && (verbAt < 0 || words.indexOf(n.word) < verbAt || p.question));
     if (k >= 0 && !(p.verbs.length === 0 && p.adjectives.length === 0 && !p.question && !p.times.length)) {
       const [n] = p.nouns.splice(k, 1);
@@ -198,10 +201,24 @@ function clause(words, cue) {
     const idea = clause(words.slice(thought + 1), "neutral");
     return `${start.slice(0, -1)} ${/^I\b/.test(idea) ? idea : idea.charAt(0).toLowerCase() + idea.slice(1)}`.replace(/.$/, start.at(-1));
   }
+  if (words.join(" ") === "HOW MANY") return "How many?";
+  // HOW MANY BOOK YOU HAVE
+  const counted = words.indexOf("MANY") + 1;
+  if (counted > 1 && words[counted - 2] === "HOW" && words[counted]) {
+    const others = [...words.slice(0, counted - 2), ...words.slice(counted + 1)];
+    const [name, asked] = [thing(words[counted], { amount: "MANY" }), others.length ? clause(others, "question") : "?"];
+    const follows = /^I\b/.test(asked) ? asked : asked.charAt(0).toLowerCase() + asked.slice(1);
+    return `How ${name}${asked === "?" ? "" : " "}${follows}`;
+  }
+  // TIME GO
+  if (words[0] === "TIME" && VERBS[words[1]]) return `Time to ${clause(words.slice(1), "neutral").replace(/^./, (c) => c.toLowerCase())}`;
   // Two sentences joined by a reason.
   const reason = words.indexOf("BECAUSE");
   if (reason >= 0) {
-    const [first, second] = [clause(words.slice(0, reason), cue), clause(words.slice(reason + 1), "neutral")];
+    const [before, after] = [words.slice(0, reason), words.slice(reason + 1)];
+    // ME CRY BECAUSE SAD: the same person is meant.
+    const same = after.length && after.every((w) => ADJECTIVES.has(w)) ? before.filter((w) => SUBJECTS[w]).slice(0, 1) : [];
+    const [first, second] = [clause(before, cue), clause([...same, ...after], "neutral")];
     if (!second) return first || "Because.";
     const why = /^(I|I'm)\b/.test(second) ? second : second.charAt(0).toLowerCase() + second.slice(1);
     return first ? `${first.slice(0, -1)} because ${why.slice(0, -1)}${first.at(-1)}` : `Because ${why}`;

@@ -3,7 +3,7 @@
 // Trained, stored and run entirely in the browser with TensorFlow.js.
 
 import { FRAME_VALUES, MANUAL_VALUES, POSITION_VALUES, WINDOW_FRAMES, motionEnergy } from "./features.js";
-import { fromBase64 } from "./storage.js";
+import { fromBase64, fromHalfBase64 } from "./storage.js";
 import { signingCoverage, WORD_COVERAGE, WORD_VALUES, wordInput } from "./word-input.js";
 
 const TFJS_URL = "https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js";
@@ -267,7 +267,7 @@ export class SignModels {
     if (!response.ok) throw new Error(`The ready-made ${code} words could not be downloaded.`);
     const file = await response.json();
     if (this.builtIn.has(code)) return true;
-    const weights = file.weights.map((w) => ({ shape: w.shape, values: fromBase64(w.data) }));
+    const weights = file.weights.map((w) => ({ shape: w.shape, values: file.half ? fromHalfBase64(w.data) : fromBase64(w.data) }));
     const meta = {
       labels: file.labels, nonManual: false, oneHand: file.input === "one-hand", units: file.units, gain: file.gain,
       network: file.network, filters: file.filters, others: file.others
