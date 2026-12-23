@@ -44,7 +44,7 @@ def track(path, hand_model, face_model):
     width, height = size_of(path)
     w = round(width * HEIGHT / height / 2) * 2
     video = subprocess.Popen(
-        ["ffmpeg", "-v", "error", "-threads", "1", "-i", path, "-vf", f"fps=30,scale={w}:{HEIGHT}:flags=area",
+        ["ffmpeg", "-v", "error", "-threads", "1", "-skip_loop_filter", "all", "-i", path, "-vf", f"fps=30,scale={w}:{HEIGHT}:flags=area",
          "-pix_fmt", "rgb24", "-f", "rawvideo", "-"], stdout=subprocess.PIPE)
     options = vision.HandLandmarkerOptions(
         base_options=mp.tasks.BaseOptions(model_asset_path=hand_model),

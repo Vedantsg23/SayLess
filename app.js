@@ -1072,14 +1072,11 @@ function bind() {
   });
   on("rewrite", "click", rewrite);
   on("speak", "click", speak);
-  const auto = make("input", { type: "checkbox", id: "auto-speak", checked: settings.autoSpeak });
-  auto.addEventListener("change", () => {
-    settings.autoSpeak = auto.checked;
+  $("auto-speak").checked = settings.autoSpeak;
+  on("auto-speak", "change", (e) => {
+    settings.autoSpeak = e.target.checked;
     saveSettings();
   });
-  $("speak").parentElement.after(
-    make("label", { className: "switch" }, auto, make("span", { textContent: "Speak each sentence when I lower my hands" }))
-  );
 
   on("labels", "click", (e) => {
     const button = e.target.closest("button");
