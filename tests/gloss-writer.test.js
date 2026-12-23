@@ -32,7 +32,7 @@ const ISL = {
   "She is a doctor.": "SHE DOCTOR",
   "Is he a student?": "HE^ STUDENT^",
   "Good morning, teacher.": "GOOD MORNING TEACHER",
-  "I want water.": "I WATER? WANT?"
+  "I want water.": "ME WATER? WANT?"
 };
 
 for (const [code, sentences] of Object.entries({ ASL, ISL })) {

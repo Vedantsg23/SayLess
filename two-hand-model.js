@@ -61,6 +61,11 @@ export class TwoHandReader {
     this.together = null;
   }
 
+  /** Forgets that the hands were together, before an unrelated letter. */
+  reset() {
+    this.together = null;
+  }
+
   best({ labels, net }, features) {
     const p = net.run(features);
     const top = p.indexOf(Math.max(...p));

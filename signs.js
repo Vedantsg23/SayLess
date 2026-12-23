@@ -41,7 +41,7 @@ export const SIGNS = {
     ...from("drawn", `your, his-her=HIS/HER, know, meet, sign, with`)
   ]),
   ISL: Object.fromEntries(from("include", `
-    hello, how-are-you, thank-you, good-morning, good-afternoon, good-evening, good-night, i=I|ME|MY, you=YOU|YOUR, he=HE|HIS, she=SHE|HER, we, they=THEY|THEIR,
+    hello, how-are-you, thank-you, good-morning, good-afternoon, good-evening, good-night, i=ME|MY, you=YOU|YOUR, he=HE|HIS, she=SHE|HER, we, they=THEY|THEIR,
     mother, father, brother, sister, son, daughter, husband, wife, grandfather, grandmother, family, friend, man, woman, boy, girl, child, baby, neighbour,
     teacher, student, doctor, police, patient, lawyer, artist, waiter, manager, soldier, actor,
     today, tomorrow, yesterday, morning, afternoon, evening, night, time, hour, minute, week, month, year, monday, tuesday, wednesday, thursday, friday, saturday, sunday,
@@ -64,7 +64,7 @@ const MEANINGS = {
   THAT: "that one", COST: "cost, price", MUST: "must, have to", SHOULD: "should", COUCH: "couch, sofa", PLANE: "airplane", CANDY: "candy, sweets", EVERY: "every, each",
   "I LOVE YOU": "I love you", CAN: "can, able to", NOT: "not, do not", START: "start, begin", CLOTHES: "clothes", CALL: "call, phone"
 };
-const ISL_MEANINGS = { I: "I, me, my", YOU: "you, your", SHOP: "shop", TV: "television", JOB: "job, work", MONSOON: "monsoon, rainy season" };
+const ISL_MEANINGS = { ME: "I, me, my", YOU: "you, your", SHOP: "shop", TV: "television", JOB: "job, work", MONSOON: "monsoon, rainy season" };
 
 /** What a sign means, in plain English. */
 export function meaningOf(code, token) {
