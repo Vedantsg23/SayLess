@@ -324,7 +324,7 @@ function readStatic(vector, frame) {
   if (frame.time < state.flashUntil) return;
   showMatches(reading ? [reading] : [], "static");
   state.side = reading?.side ?? null;
-  if (reading) showReading("static", reading.label, `${Math.round(reading.confidence * 100)}% match, hold to add`, progress);
+  if (reading) showReading("static", reading.label, `${Math.round(reading.confidence * 100)}% match, ${reading.confidence * 100 < settings.threshold ? "make it clearer or keep holding" : "hold to add"}`, progress);
   else if (state.letters?.awaitsStroke(frame.hands)) showReading("static", "J or Z", "Draw the letter in the air to add it", 0);
   else showReading("static", hasHand(vector) ? "Unknown shape" : "No hand", hasHand(vector) ? "Capture it under Train to teach it" : "Show a hand to the camera", 0);
 }
