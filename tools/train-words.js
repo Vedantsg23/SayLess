@@ -15,11 +15,11 @@
 // words out, and keeps them as signs to ignore.
 //
 // The shipped files were made with:
-//   ASL  INPUT=one-hand UNITS=96,64 OTHER=6 WORD=8 THRESHOLDS=0.8 on 6,911 clips:
-//        EPOCHS=16, then EPOCHS=8 with START_FROM the first file, then EPOCHS=10
-//        with START_FROM the second and --final. ME was renamed ME/MY afterwards.
-//        Words with few clips or many mix-ups were left out with DROP, and the
-//        clips of GOOD were removed, because it looks like THANK YOU.
+//   ASL  INPUT=one-hand NETWORK=motion OTHER=8 WORD=8 PARTS=2 GAINS=1.6
+//        THRESHOLDS=0.8 --final on 10,116 clips: EPOCHS=14, then EPOCHS=9 with
+//        START_FROM the first file. ME was renamed ME/MY afterwards. Words with
+//        few clips or many mix-ups were left out with DROP, and the clips of GOOD
+//        were removed, because it looks like THANK YOU.
 //   ISL  EPOCHS=8 OTHER=4 WORD=24 START_FROM=asl.json, --final. Clips carry a
 //        "fold" number per signer, and FOLD=0 to 4 leaves one out to measure.
 // The optional TFJS_FROM is a package.json next to an installed tfjs-node.
@@ -28,9 +28,9 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { DynamicDecoder, MotionGate } from "../decoder.js";
 import { FRAME_VALUES, FrameResampler, HAND_VALUES, hasHand, MANUAL_VALUES, motionEnergy, POSITION_VALUES, SlidingWindow, WINDOW_FRAMES } from "../features.js";
-import { BACKGROUND, buildModel, selectFeatures, sharpen } from "../lstm-model.js";
+import { BACKGROUND, buildModel, buildMotionModel, foldOthers, selectFeatures, sharpen } from "../lstm-model.js";
 import { fromBase64, toBase64 } from "../storage.js";
-import { assignHands } from "../vision.js";
+import { assignHands, HandSides } from "../vision.js";
 import { handPlaces, PLACE_VALUES, signingCoverage, WORD_COVERAGE, WORD_VALUES, wordInput } from "../word-input.js";
 
 const tf = createRequire(process.env.TFJS_FROM ?? import.meta.url)("@tensorflow/tfjs-node");
@@ -39,6 +39,11 @@ const EPOCHS = Number(process.env.EPOCHS ?? 14);
 const OTHER = Number(process.env.OTHER ?? 5);
 const WORD = Number(process.env.WORD ?? 4);
 const ONE_HAND = process.env.INPUT === "one-hand";
+// "motion" uses the network of short movements, and gives every other sign its own output.
+const MOTION = process.env.NETWORK === "motion";
+const FILTERS = Number(process.env.FILTERS ?? 96);
+// Windows that hold only the start or the end of a sign, taught as "no sign".
+const PARTS = Number(process.env.PARTS ?? 0);
 const UNITS = (process.env.UNITS ?? "64,32").split(",").map(Number);
 // Raises scores to a power, so that a sure reading of many words can pass 80%.
 const GAINS = (process.env.GAINS ?? "1").split(",").map(Number);
@@ -63,6 +68,7 @@ function steps(clip, mirror, { speed = 1, tilt = 0, second = null } = {}) {
   const [cos, sin] = [Math.cos(tilt), Math.sin(tilt)];
   const turn = (x, y, z) => ({ x: x * cos - (y * sin) / clip.aspect, y: x * clip.aspect * sin + y * cos, z });
   const resampler = new FrameResampler();
+  const sides = new HandSides();
   const middle = (clip.faces?.find(Boolean)?.[0] ?? 0.5) * clip.aspect;
   const out = [];
   clip.frames.forEach(([time, found], n) => {
@@ -70,7 +76,7 @@ function steps(clip, mirror, { speed = 1, tilt = 0, second = null } = {}) {
       landmarks: found.map(([, , p]) => Array.from({ length: 21 }, (_, i) => turn(mirror ? 1 - p[i * 3] : p[i * 3], p[i * 3 + 1], p[i * 3 + 2]))),
       handedness: found.map(([side, score]) => [{ categoryName: mirror ? (side === "Left" ? "Right" : "Left") : side, score }])
     };
-    const hands = assignHands(result, clip.aspect);
+    const hands = sides.push(assignHands(result, clip.aspect), time);
     const at = clip.faces?.[n] && turn(mirror ? 1 - clip.faces[n][0] : clip.faces[n][0], clip.faces[n][1], 0);
     const face = at ? { x: at.x * clip.aspect, y: at.y, width: clip.faces[n][2] * clip.aspect } : null;
     if (second) second(hands, middle);
@@ -94,7 +100,9 @@ function windows(clip, target, count) {
   const takes = Math.ceil(count / 4);
   // The one-hand input flips left hands itself, so mirrored copies add nothing.
   for (let take = 0; take < takes * 2; take += ONE_HAND ? 2 : 1) {
-    const v = steps(clip, take % 2 === 1, take < 2 ? {} : { speed: 0.8 + random() * 0.45, tilt: (random() - 0.5) * 0.35 });
+    const v = steps(clip, take % 2 === 1, take < 2 ? {} : {
+      speed: 0.8 + random() * 0.45, tilt: (random() - 0.5) * 0.35, second: MOTION ? [null, mirrorHand, restHand][Math.floor(random() * 3)] : null
+    });
     const seen = v.map((f, i) => (hasHand(f.vector) ? i : -1)).filter((i) => i >= 0);
     if (!seen.length || v.length < WINDOW_FRAMES) continue;
     const [first, last] = [seen[0], seen.at(-1)];
@@ -134,7 +142,7 @@ async function play(model, labels, clip, threshold, cache) {
     if (seen.length) {
       const x = new Float32Array(seen.length * WINDOW_FRAMES * WIDTH);
       seen.forEach((s, i) => x.set(s.x, i * WINDOW_FRAMES * WIDTH));
-      const scores = tf.tidy(() => model.predict(tf.tensor3d(x, [seen.length, WINDOW_FRAMES, WIDTH]), { batchSize: 256 }).arraySync());
+      const scores = tf.tidy(() => model.predict(tf.tensor3d(x, [seen.length, WINDOW_FRAMES, WIDTH]), { batchSize: 256 }).arraySync()).map((p) => foldOthers(p, labels.length));
       seen.forEach((s, i) => { s.p = scores[i]; delete s.x; });
     }
     cache.set(key, seen);
@@ -259,12 +267,29 @@ function turnedView() {
   ];
 }
 
-async function fit(clips, labels) {
+/** Windows in which a sign has only begun, or is nearly over. */
+function parts(clip, count) {
+  if (!count) return [];
+  const v = steps(clip, false, { speed: 0.8 + random() * 0.45, tilt: (random() - 0.5) * 0.35 });
+  const seen = v.map((f, i) => (hasHand(f.vector) ? i : -1)).filter((i) => i >= 0);
+  if (!seen.length) return [];
+  const [first, last] = [seen[0], seen.at(-1)];
+  const empty = () => ({ vector: new Float32Array(FRAME_VALUES), place: null });
+  return Array.from({ length: count }, (_, k) => {
+    const shown = Math.round((last - first) * (0.2 + random() * 0.15));
+    const [from, to] = k % 2 ? [last - shown, last + 1] : [first, first + shown];
+    const some = v.slice(from, to).slice(0, WINDOW_FRAMES);
+    const gap = Array.from({ length: WINDOW_FRAMES - some.length }, empty);
+    return k % 2 ? [...some, ...gap] : [...gap, ...some];
+  }).filter((frames) => seesEnough(frames.map((f) => f.vector))).map((frames) => ({ x: encode(frames), label: BACKGROUND }));
+}
+
+async function fit(clips, words) {
   const items = [];
   for (const clip of clips) {
     if (clip.label.startsWith("~")) {
-      if (clip.fold !== undefined || !isUnseenSign(clip.label)) items.push(...windows(clip, BACKGROUND, OTHER));
-    } else items.push(...windows(clip, clip.label, WORD));
+      if (clip.fold !== undefined || !isUnseenSign(clip.label)) items.push(...windows(clip, BACKGROUND, OTHER).map((w) => (MOTION ? { ...w, label: clip.label } : w)));
+    } else items.push(...windows(clip, clip.label, WORD), ...parts(clip, PARTS));
   }
   for (let i = 0; i < 60; i++) items.push({ x: new Float32Array(WINDOW_FRAMES * WIDTH), label: BACKGROUND });
   // A hand held still is not a word.
@@ -277,9 +302,12 @@ async function fit(clips, labels) {
     }
     items.push({ x, label: BACKGROUND });
   }
+  const others = MOTION ? [...new Set(items.map((i) => i.label).filter((l) => l.startsWith("~")))].sort() : [];
+  const labels = [...words, ...others];
   const counts = labels.map((l) => items.filter((i) => i.label === l).length);
-  console.log("windows", Object.fromEntries(labels.map((l, i) => [l, counts[i]])));
-  const model = buildModel(tf, WIDTH, labels.length, { units: UNITS });
+  if (!process.env.BRIEF) console.log("windows", Object.fromEntries(labels.map((l, i) => [l, counts[i]])));
+  const model = MOTION ? buildMotionModel(tf, WIDTH, labels.length, { filters: FILTERS }) : buildModel(tf, WIDTH, labels.length, { units: UNITS });
+  model.others = others.length;
   if (process.env.START_FROM) {
     // A small language starts from a larger one's sense of hand movement.
     const from = JSON.parse(readFileSync(process.env.START_FROM, "utf8")).weights;
@@ -289,7 +317,7 @@ async function fit(clips, labels) {
   const batch = 192;
   model.compile({ optimizer: tf.train.adam(0.001), loss: "categoricalCrossentropy", metrics: ["accuracy"] });
   if (!EPOCHS) return model;
-  const weight = counts.map((n) => Math.sqrt(items.length / labels.length / n));
+  const weight = counts.map((n) => Math.sqrt(items.length / labels.length / Math.max(1, n)));
   for (let epoch = 0; epoch < EPOCHS; epoch++) {
     model.optimizer.learningRate = 0.003 * (0.5 + 0.5 * Math.cos((Math.PI * epoch) / EPOCHS)) + 0.00005;
     for (let i = items.length - 1; i > 0; i--) {
@@ -360,5 +388,6 @@ for (gain of held.length ? GAINS : []) {
 }
 if (output && output !== "-") {
   const weights = model.getWeights().map((w) => ({ shape: w.shape, data: toBase64(w.dataSync()) }));
-  writeFileSync(output, JSON.stringify({ code, labels, ...(ONE_HAND && { input: "one-hand", units: UNITS, gain: GAINS[0] }), weights }));
+  writeFileSync(output, JSON.stringify({ code, labels, ...(ONE_HAND && { input: "one-hand", gain: GAINS[0] }),
+    ...(MOTION ? { network: "motion", filters: FILTERS, others: model.others } : { units: UNITS }), weights }));
 }
