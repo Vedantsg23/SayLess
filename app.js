@@ -902,10 +902,16 @@ function bind() {
   on("start-camera", "click", startCamera);
   on("start-sim", "click", startSimulator);
   on("stop", "click", stopSource);
-  for (const el of document.querySelectorAll("[data-start-camera]")) el.addEventListener("click", startCamera);
-  for (const el of document.querySelectorAll("[data-start-sim]")) el.addEventListener("click", startSimulator);
-  for (const el of document.querySelectorAll("[data-open-tab]")) el.addEventListener("click", () => openTab($(`tab-${el.dataset.openTab}`)));
-  document.addEventListener("sayless:pack", (e) => usePack(e.detail));
+  if (document.fullscreenEnabled) {
+    $("fullscreen").hidden = false;
+    on("fullscreen", "click", () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()));
+    document.addEventListener("fullscreenchange", () => {
+      const full = Boolean(document.fullscreenElement);
+      $("fullscreen").setAttribute("aria-pressed", String(full));
+      $("fullscreen").textContent = full ? "Exit full screen" : "Full screen";
+    });
+  }
+  window.addEventListener("hashchange", followRequest);
 
   tabs.forEach((tab, i) => {
     tab.addEventListener("click", () => openTab(tab));
@@ -1056,6 +1062,22 @@ function bind() {
 
 /* ---------- Start ---------- */
 
+/** The main page asks for a language, a tab or a source in the address, such as #pack=ISL&start=camera. */
+async function followRequest() {
+  const request = new URLSearchParams(location.hash.slice(1));
+  if (!request.size) return;
+  // Cleared so that asking for the same thing again is still a change.
+  history.replaceState(null, "", location.pathname + location.search);
+  const tab = $(`tab-${request.get("tab")}`);
+  if (tab) openTab(tab);
+  const pack = request.get("pack");
+  if (pack && state.registry.has(pack) && !state.recording) await usePack(pack);
+  // Picking a language leaves a running camera or demo alone.
+  if (state.source === "camera" || (pack && state.source !== "none")) return;
+  if (request.get("start") === "camera") startCamera();
+  if (request.get("start") === "sim") startSimulator();
+}
+
 async function init() {
   try {
     for (const pack of await store.loadPacks()) if (!state.registry.has(pack.code)) state.registry.add(pack);
@@ -1073,6 +1095,7 @@ async function init() {
   window.speechSynthesis?.getVoices();
   connectEndpoint();
   requestAnimationFrame(loop);
+  followRequest();
 }
 
 init();
