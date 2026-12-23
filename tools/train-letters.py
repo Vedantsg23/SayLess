@@ -14,7 +14,9 @@ hand, or null when the source does not say.
 
 "frames" is a list of [milliseconds, points]. The shipped file used:
   held     ASL Now! (MIT), American Sign Language Letters by David Lee (public
-           domain), ASL Alphabet Test by Dan Rasband (CC0), and hand-model.js poses
+           domain), ASL Alphabet Test by Dan Rasband (CC0), ASL-HG (CC BY 4.0,
+           50 photos of each letter by each of ten people, the last two as
+           "aslhg-9-10") and hand-model.js poses
   spelled  FSboard by Google (CC BY 4.0), phrases that are mostly letters
   drawn    SigNN Video Data (CC0) and PopSign ASL v2.1 (CC BY 4.0)
 Groups whose number modulo 4 is 3 are kept out of the motion training to measure it.
@@ -35,11 +37,15 @@ MOVING = ["J", "Z"]
 PAIRS = [(4, i) for i in (5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 20)] + [
     (8, 12), (12, 16), (16, 20), (8, 5), (12, 9), (16, 13), (20, 17),
     (8, 0), (12, 0), (16, 0), (20, 0), (6, 10), (7, 11)]
+FINGERS = [(0, 1, 2, 3, 4), (0, 5, 6, 7, 8), (0, 9, 10, 11, 12), (0, 13, 14, 15, 16), (0, 17, 18, 19, 20)]
+TIPS = [4, 3, 8, 7, 6, 12, 11, 10, 16, 15, 20, 19]
+NEIGHBOURS = [(5, 9), (9, 13), (13, 17)]
+KNUCKLES = [6, 7, 10, 11, 14, 15, 18]
 STEPS = 16
 MAX_GAP_MS = 350
 
 # How much each source counts. Spelling by Deaf signers weighs most.
-WEIGHTS = {"spelled": 2.5, "dan": 0.7, "poses": 0.25, "none": 0.05}
+WEIGHTS = {"spelled": 2.5, "dan": 0.7, "aslhg-9-10": 0.25, "poses": 0.25, "none": 0.05}
 
 
 def lines(path):
@@ -57,12 +63,35 @@ def mirror(points, side):
 
 # ---------- Held letters ----------
 
+def unit(v):
+    return v / (v.norm(dim=-1, keepdim=True) + 1e-6)
+
+
+def palm_features(p):
+    """The hand seen from its own palm: tips, bends, crossings and the thumb."""
+    size = (p[:, 9] - p[:, 0]).norm(dim=1)[:, None, None] + 1e-6
+    up, width = unit(p[:, 9] - p[:, 0]), p[:, 5] - p[:, 17]
+    across = unit(width - (width * up).sum(1, keepdim=True) * up)
+    axes = torch.stack([across, up, torch.cross(up, across, dim=1)], 2)
+    seen = (p - p[:, 9:10]) @ axes / size
+    values = []
+    for finger, chain in enumerate(FINGERS):
+        bones = [unit(p[:, b] - p[:, a]) for a, b in zip(chain[:-1], chain[1:])]
+        values += [(bones[i] * bones[i + 1]).sum(1) for i in range(3)]
+        if finger:
+            values.append((bones[1] * bones[3]).sum(1))
+    values += [seen[:, a + k, 0] - seen[:, b + k, 0] for a, b in NEIGHBOURS for k in (1, 2, 3)]
+    values += [seen[:, 4, axis] - seen[:, k, axis] for k in KNUCKLES for axis in range(3)]
+    return torch.cat([seen[:, TIPS].flatten(1), torch.stack(values, 1)], 1)
+
+
 def shape_features(p):
+    from_palm = palm_features(p)
     p = p - p[:, :1]
     p = p / p.norm(dim=2).max(1).values[:, None, None]
     palm = p[:, 9].norm(dim=1)[:, None] + 1e-6
     apart = torch.stack([(p[:, a] - p[:, b]).norm(dim=1) for a, b in PAIRS], 1) / palm
-    return torch.cat([p[:, 1:].flatten(1), apart], 1)
+    return torch.cat([p[:, 1:].flatten(1), apart, from_palm], 1)
 
 
 def vary(p, turn=22, tilt=24, noise=0.012):
@@ -77,6 +106,7 @@ def vary(p, turn=22, tilt=24, noise=0.012):
     ry = torch.stack([b.cos(), zero, b.sin(), zero, one, zero, -b.sin(), zero, b.cos()], 1).view(-1, 3, 3)
     rx = torch.stack([one, zero, zero, zero, c.cos(), -c.sin(), zero, c.sin(), c.cos()], 1).view(-1, 3, 3)
     q = q @ (rz @ ry @ rx).transpose(1, 2) * torch.empty(n, 1, 3).uniform_(0.93, 1.07)
+    q = q * torch.cat([torch.empty(n, 1, 1).uniform_(0.8, 1.25), torch.ones(n, 1, 2)], 2)
     return q + torch.randn_like(q) * palm * noise * torch.rand(n, 1, 1) * 2
 
 
@@ -110,7 +140,7 @@ class Classifier:
             for l in self.net if isinstance(l, nn.Linear)]}
 
 
-def fit(points, labels, weights, epochs, classes=27, hidden=(160, 96)):
+def fit(points, labels, weights, epochs, classes=27, hidden=(320, 128)):
     points, labels, weights = torch.tensor(points), torch.tensor(labels), torch.tensor(weights, dtype=torch.float32)
     model = Classifier(shape_features(points), hidden, classes, 0.25, 1e-3)
     optimizer = torch.optim.AdamW(model.net.parameters(), lr=3e-3, weight_decay=1e-2)
