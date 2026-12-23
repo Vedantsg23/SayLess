@@ -401,13 +401,15 @@ const words = new DynamicDecoder({ ignore: BACKGROUND });
 const strokes = new StrokeDecoder();
 
 /** Lesson titles that the ready-made words file under a shorter name. */
-const READ_AS = { MOTHER: "MOM", FATHER: "DAD", GOODBYE: "BYE", I: "ME/MY", ME: "ME/MY", MY: "ME/MY", HE: "HE/SHE", SHE: "HE/SHE" };
-const wordFor = (item) => (BUILT_IN_WORDS[state.pack.code]?.includes(item.label) ? item.label : READ_AS[item.label] ?? item.label);
+const READ_AS = { MOTHER: ["MOM"], FATHER: ["DAD"], GOODBYE: ["BYE"], I: ["ME/MY"], ME: ["ME/MY"], MY: ["ME/MY"], HE: ["HE/SHE"], SHE: ["HE/SHE"] };
+const isLetter = (item) => state.unit.level === 1 || Boolean(item.spelling);
+/** The ready-made word that a lesson teaches, if there is one. The letter I is not the word I. */
+const wordFor = (item) => (isLetter(item) ? undefined : [item.label, ...(READ_AS[item.label] ?? [])].find((word) => BUILT_IN_WORDS[state.pack.code]?.includes(word)));
 /** True for a letter that the language's trained alphabet knows, also before it has downloaded. */
-const inAlphabet = (item) => (state.unit.level === 1 || Boolean(item.spelling)) && !state.lettersFailed && knowsLetter(state.pack.code, item.label);
+const inAlphabet = (item) => isLetter(item) && !state.lettersFailed && knowsLetter(state.pack.code, item.label);
 const readsStroke = (item) => inAlphabet(item) && drawsLetter(state.pack.code, item.label);
 const readsPose = (item) => Object.values(state.pack.staticSigns).includes(item.label) || (inAlphabet(item) && !readsStroke(item));
-const readsWord = (item) => !inAlphabet(item) && Boolean(BUILT_IN_WORDS[state.pack.code]?.includes(wordFor(item)));
+const readsWord = (item) => Boolean(wordFor(item));
 
 /** What the camera looks for now: the sign itself, or the next sign or letter of a sentence. */
 const goal = () => state.steps[state.step] ?? sign();
@@ -423,6 +425,7 @@ function stepsOf(item) {
 function clearReaders() {
   for (const part of [resampler, gate, hold, words, strokes]) part.reset();
   recent.clear();
+  state.letters?.reset?.();
   $("hold").style.transform = "";
 }
 
@@ -525,10 +528,10 @@ function stopCamera(message = "Your webcam shows you next to the sign. The video
 }
 
 async function loadWords() {
-  if (!state.camera) return;
-  const { code } = state.pack;
   state.letters = null;
   state.lettersFailed = false;
+  if (!state.camera) return;
+  const { code } = state.pack;
   try {
     const letters = await loadLetters(code);
     if (code !== state.pack.code) return;
