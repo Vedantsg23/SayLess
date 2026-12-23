@@ -1,0 +1,122 @@
+// letter-model.js
+// Reads the letters of a one-handed alphabet from a single hand. Two small dense
+// networks do the work: one looks at the handshape, the other (used by
+// letter-motion.js) at a stroke. Both run here in plain JavaScript, so letters
+// work before TensorFlow.js has loaded.
+
+import { distance, SIDES } from "./features.js";
+import { fromBase64 } from "./storage.js";
+
+/** Languages with a trained alphabet. The files are listed in assets/models. */
+export const LETTER_MODELS = { ASL: "assets/models/asl-letters.json" };
+
+/** Letters that are drawn in the air. Holding their handshape is not enough. */
+export const MOVING_LETTERS = ["J", "Z"];
+/** What the shape network answers for a hand that is between letters. */
+export const NO_LETTER = "";
+
+/** Fully connected layers with ReLU between them and a softmax at the end. */
+export class DenseNet {
+  constructor({ mean, scale, layers }) {
+    this.mean = fromBase64(mean);
+    this.scale = fromBase64(scale);
+    this.layers = layers.map(({ inputs, outputs, weights, bias }) => {
+      const layer = { inputs, outputs, weights: fromBase64(weights), bias: fromBase64(bias) };
+      if (layer.weights.length !== inputs * outputs || layer.bias.length !== outputs) {
+        throw new Error("The letter model file is damaged.");
+      }
+      return layer;
+    });
+  }
+
+  run(input) {
+    let x = Float32Array.from(input, (v, i) => (v - this.mean[i]) / this.scale[i]);
+    this.layers.forEach(({ inputs, outputs, weights, bias }, l) => {
+      const y = new Float32Array(outputs);
+      for (let o = 0; o < outputs; o++) {
+        let sum = bias[o];
+        for (let i = 0; i < inputs; i++) sum += weights[o * inputs + i] * x[i];
+        y[o] = l < this.layers.length - 1 && sum < 0 ? 0 : sum;
+      }
+      x = y;
+    });
+    const top = Math.max(...x);
+    const exp = x.map((v) => Math.exp(v - top));
+    const total = exp.reduce((a, b) => a + b, 0);
+    return exp.map((v) => v / total);
+  }
+}
+
+/** Left hands are mirrored, so one network serves both. */
+export const asRightHand = ({ points, side }) =>
+  (side === "Left" ? points.map((p) => ({ x: -p.x, y: p.y, z: p.z })) : points);
+
+// Distances that separate look-alike letters: where the thumb sits among the
+// fingers (A, E, M, N, S, T) and how the fingers lie together (U, V, R, K).
+const PAIRS = [
+  ...[5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 20].map((i) => [4, i]),
+  [8, 12], [12, 16], [16, 20], [8, 5], [12, 9], [16, 13], [20, 17],
+  [8, 0], [12, 0], [16, 0], [20, 0], [6, 10], [7, 11]
+];
+
+/** 88 values for a right hand: 20 points from the wrist, then the distances above. */
+export function shapeFeatures(points) {
+  const wrist = points[0];
+  let reach = 0;
+  for (const p of points) reach = Math.max(reach, distance(p, wrist));
+  const palm = distance(points[9], wrist) || 1;
+  const out = [];
+  for (const p of points.slice(1)) out.push((p.x - wrist.x) / (reach || 1), (p.y - wrist.y) / (reach || 1), (p.z - wrist.z) / (reach || 1));
+  for (const [a, b] of PAIRS) out.push(distance(points[a], points[b]) / palm);
+  return out;
+}
+
+export class LetterReader {
+  constructor({ labels, shape, motion }) {
+    this.labels = labels;
+    this.shape = new DenseNet(shape);
+    this.motion = new DenseNet(motion);
+    this.seen = new WeakMap();
+  }
+
+  /** One probability per label. The answer for a hand is kept, because several readers ask. */
+  probabilities(hand) {
+    let result = this.seen.get(hand);
+    if (!result) {
+      result = this.shape.run(shapeFeatures(asRightHand(hand)));
+      this.seen.set(hand, result);
+    }
+    return result;
+  }
+
+  /** The held letter a hand shows, or null for moving letters and shapes in between. */
+  read(hand) {
+    const p = this.probabilities(hand);
+    const best = p.indexOf(Math.max(...p));
+    const label = this.labels[best];
+    if (label === NO_LETTER || MOVING_LETTERS.includes(label)) return null;
+    return { label, shape: label, confidence: p[best], source: "letters" };
+  }
+
+  /** True when a hand holds the shape of a letter that still has to be drawn. */
+  awaitsStroke(hands) {
+    return SIDES.some((side) => {
+      if (!hands[side]) return false;
+      const p = this.probabilities(hands[side]);
+      return MOVING_LETTERS.some((label) => p[this.labels.indexOf(label)] >= 0.6);
+    });
+  }
+}
+
+const readers = new Map();
+
+/** Downloads a language's alphabet once. Resolves to null when it has none. */
+export async function loadLetters(code) {
+  if (!Object.hasOwn(LETTER_MODELS, code)) return null;
+  if (!readers.has(code)) {
+    const response = await fetch(LETTER_MODELS[code]);
+    if (!response.ok) throw new Error(`The ${code} alphabet could not be downloaded.`);
+    readers.set(code, new LetterReader(await response.json()));
+  }
+  return readers.get(code);
+}

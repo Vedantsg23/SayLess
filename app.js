@@ -5,6 +5,8 @@ import { CueDetector, FrameResampler, SlidingWindow, WINDOW_FRAMES, POSITION_VAL
 import { cleanLabel, createPack, HANDEDNESS, PackRegistry, STATIC_SETS } from "./language-packs.js";
 import { classifyStatic, PoseKNN } from "./static-classifier.js";
 import { BACKGROUND, BUILT_IN_WORDS, MIN_SAMPLES, SignModels } from "./lstm-model.js";
+import { LETTER_MODELS, loadLetters } from "./letter-model.js";
+import { StrokeDecoder } from "./letter-motion.js";
 import { DynamicDecoder, HoldDecoder, MotionGate } from "./decoder.js";
 import { glossToSentence, WORD_BREAK } from "./gloss-translator.js";
 import { countHands, HandTracker } from "./vision.js";
@@ -18,6 +20,9 @@ const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const MOTION_FULL_SCALE = 0.25;
 const COMMIT_FLASH_MS = 900;
 const POSE_SAMPLES = 12;
+const MIN_STROKE_CONFIDENCE = 0.9;
+const STROKE_START_MS = 2500;
+const AFTER_STROKE_MS = 600;
 
 const tracker = new HandTracker();
 const simulator = new SimulatedSource();
@@ -30,6 +35,7 @@ const hold = new HoldDecoder();
 const dynamic = new DynamicDecoder({ ignore: BACKGROUND });
 const cues = new CueDetector();
 const knn = new PoseKNN();
+const strokes = new StrokeDecoder();
 
 const settings = {
   pack: "ASL", mode: "auto", threshold: 80, endpoint: "", locales: {},
@@ -55,6 +61,8 @@ const state = {
   registry: new PackRegistry(),
   pack: null,
   data: null,
+  letters: null,
+  lastHeld: null,
   source: "none",
   stream: null,
   frame: null,
@@ -151,7 +159,22 @@ function useSource(source) {
   $("movement-field").hidden = source !== "sim";
   $("non-manual").disabled = source === "sim";
   resetRecognition();
+  loadBuiltInLetters();
   loadBuiltInWords();
+}
+
+/** Fetches the active language's trained alphabet the first time tracking needs it. */
+async function loadBuiltInLetters() {
+  const { code } = state.pack;
+  state.letters = null;
+  if (state.source === "none" || !Object.hasOwn(LETTER_MODELS, code)) return;
+  try {
+    const letters = await loadLetters(code);
+    if (code === state.pack.code) state.letters = letters;
+  } catch (error) {
+    console.error(error);
+    say(`The full ${code} alphabet could not be loaded, so only a few letters are read. Check your connection and start the camera again.`);
+  }
 }
 
 /** Fetches the active language's ready-made words the first time tracking needs them. */
@@ -197,6 +220,7 @@ function resetRecognition() {
   gate.reset();
   hold.reset();
   dynamic.reset();
+  strokes.reset();
   cues.reset();
   state.staticBlockedUntil = 0;
 }
@@ -230,6 +254,7 @@ function loop(now) {
       trail.push(frame.hands);
       if (frame.nonManual) noteCue(cues.push(frame.nonManual, frame.time));
       for (const vector of resampler.push(frame)) onTick(vector, frame);
+      readStrokes(frame);
     }
   } catch (error) {
     console.error(error);
@@ -265,14 +290,35 @@ function onTick(vector, frame) {
 }
 
 function readStatic(vector, frame) {
-  const reading = classifyStatic(frame.hands, vector.subarray(0, POSITION_VALUES), state.pack, knn);
+  const reading = classifyStatic(frame.hands, vector.subarray(0, POSITION_VALUES), state.pack, knn, state.letters);
   const blocked = frame.time < state.staticBlockedUntil;
   const { progress, commit } = hold.push(blocked ? null : reading, settings.threshold / 100, frame.time);
-  if (commit) commitToken(commit, "static", frame.time);
+  if (commit) {
+    commitToken(commit, "static", frame.time);
+    state.lastHeld = { label: commit, time: frame.time };
+  }
   if (frame.time < state.flashUntil) return;
   showMatches(reading ? [reading] : [], "static");
   if (reading) showReading("static", reading.label, `${Math.round(reading.confidence * 100)}% match, hold to add`, progress);
+  else if (state.letters?.awaitsStroke(frame.hands)) showReading("static", "J or Z", "Draw the letter in the air to add it", 0);
   else showReading("static", hasHand(vector) ? "Unknown shape" : "No hand", hasHand(vector) ? "Capture it under Train to teach it" : "Show a hand to the camera", 0);
+}
+
+/** J and Z are drawn in the air, so they are read from every frame, moving or not. */
+function readStrokes(frame) {
+  if (!state.letters || settings.mode === "dynamic" || state.recording || models.training) return;
+  strokes.threshold = Math.max(MIN_STROKE_CONFIDENCE, settings.threshold / 100);
+  const found = strokes.push(frame, state.letters);
+  if (!found || frame.time < state.staticBlockedUntil) return;
+  // J starts as a held I. If that was already added, it was the start of this J.
+  const { lastHeld } = state;
+  if (found.label === "J" && lastHeld?.label === "I" && state.tokens.at(-1) === "I" && frame.time - lastHeld.time < STROKE_START_MS) state.tokens.pop();
+  commitToken(found.label, "static", frame.time);
+  // The same movement must not also be read as a word, nor its last pose as a letter.
+  hold.reset();
+  dynamic.smoother.clear();
+  dynamic.readyAt = frame.time + dynamic.cooldownMs;
+  state.staticBlockedUntil = frame.time + AFTER_STROKE_MS;
 }
 
 async function readDynamic(time) {
@@ -288,6 +334,7 @@ async function readDynamic(time) {
   const { ranked, commit } = dynamic.push(reading.probabilities, reading.labels, settings.threshold / 100, time);
   if (commit) {
     commitToken(commit, "dynamic", time);
+    strokes.reset();
     state.staticBlockedUntil = time + dynamic.cooldownMs;
   }
   if (time < state.flashUntil) return;
@@ -498,6 +545,7 @@ async function usePack(code) {
     }
     if (turn === switching) renderPack();
   }
+  loadBuiltInLetters();
   loadBuiltInWords();
 }
 
