@@ -221,7 +221,7 @@ export const LESSONS = {
       { id: "colours", title: "Colours", note: ONE_HANDED, signs: motions([["red", "RED"], ["orange", "ORANGE"], ["yellow", "YELLOW"], ["green", "GREEN"], ["blue", "BLUE"], ["black", "BLACK"], ["white", "WHITE"]]) },
       { id: "everyday", title: "Everyday", note: ONE_HANDED, signs: motions([["food", "FOOD"], ["drink", "DRINK"], ["water", "WATER"], ["apple", "APPLE"], ["hungry", "HUNGRY"], ["like", "LIKE"], ["home", "HOME"], ["sleep", "SLEEP"], ["cat", "CAT"], ["bird", "BIRD"], ["sun", "SUN"], ["yesterday", "YESTERDAY"], ["tomorrow", "TOMORROW"]]) }
     ],
-    watch: { id: "OFlZdH2xEe8", title: "Sign language is my superpower", by: "Austin Vaday at TEDxUCLA", note: "A whole talk in ASL, for when you want to see fluent signing at full speed." },
+    watch: { id: "OFlZdH2xEe8", title: "Sign language is my superpower", by: "Austin Vaday at TEDxUCLA", note: "A spoken talk about growing up deaf and finding ASL at 12. It is background on the language, not a signing lesson." },
     more: { label: "Look up more words on HandSpeak", url: "https://www.handspeak.com/" }
   },
   ISL: {
