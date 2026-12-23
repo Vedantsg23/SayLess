@@ -26,6 +26,37 @@ const element = (tag, className = "", ...children) => {
   return el;
 };
 
+/* ---------- Studio window ---------- */
+
+/**
+ * Opens the Studio as large as the screen allows, in a window of its own. If it
+ * is already open it is brought forward without a reload, which would lose the
+ * sentence being signed. Phones have no separate windows, so they follow the link.
+ */
+function openStudio(address) {
+  const url = new URL(address, location.href);
+  const size = `popup,left=0,top=0,width=${screen.availWidth},height=${screen.availHeight}`;
+  const studio = matchMedia("(pointer: fine)").matches ? window.open("", "sayless-studio", size) : null;
+  if (!studio) {
+    location.href = url;
+    return;
+  }
+  try {
+    if (studio.location.pathname === url.pathname) studio.location.hash = url.hash;
+    else studio.location.replace(url);
+  } catch {
+    studio.location.replace(url);
+  }
+  studio.focus();
+}
+
+document.addEventListener("click", (e) => {
+  const link = e.target.closest?.('a[href^="studio.html"]');
+  if (!link || e.defaultPrevented || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+  e.preventDefault();
+  openStudio(link.getAttribute("href"));
+});
+
 /* ---------- Text effects ---------- */
 
 for (const el of all("[data-roll]")) {
@@ -297,6 +328,14 @@ const scenes = {
       }
     }
   },
+  invite: {
+    value: 0,
+    read: () => {
+      const r = $("invite-window").parentElement.getBoundingClientRect();
+      return clamp((innerHeight - r.top) / Math.min(r.height, innerHeight * 1.1));
+    },
+    apply: (v) => { $("invite-window").style.transform = `scale(${lerp(0.72, 1, ease(v))})`; }
+  },
   timeline: {
     value: 0,
     read: () => {
@@ -494,8 +533,7 @@ const cards = BUILT_IN_PACKS.map((pack) => {
   use.type = "button";
   use.addEventListener("click", (e) => {
     e.stopPropagation();
-    document.dispatchEvent(new CustomEvent("sayless:pack", { detail: pack.code }));
-    $("studio").scrollIntoView();
+    openStudio(`studio.html#pack=${pack.code}&start=camera`);
   });
   const meta = element("div", "pack-meta", element("b", "", pack.code), `${pack.handedness}, ${pack.locales.join(", ")}`);
   const body = element("div", "", element("h3", "", pack.name), element("p", "", `${pack.region}. ${BUILT_IN_WORDS[pack.code] ? `Reads ${BUILT_IN_WORDS[pack.code].join(", ")} from the start.` : `Starts with ${pack.words.slice(0, 5).join(", ")} ready to record.`}`), element("footer", "", use, meta));
@@ -594,8 +632,7 @@ const mouse = { x: 0, y: 0, target: null };
 if (matchMedia("(pointer: fine)").matches) {
   addEventListener("pointermove", (e) => {
     Object.assign(mouse, { x: e.clientX, y: e.clientY, target: e.target.closest?.("[data-frame]") });
-    // The studio is a tool, so the ordinary cursor is enough there.
-    frame.style.opacity = e.target.closest?.(".studio, dialog, .slider") ? 0 : 1;
+    frame.style.opacity = e.target.closest?.(".slider") ? 0 : 1;
   }, { passive: true });
   document.documentElement.addEventListener("pointerleave", () => { frame.style.opacity = 0; });
 }
