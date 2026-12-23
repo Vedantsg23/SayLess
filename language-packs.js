@@ -27,12 +27,16 @@ export const BUILT_IN_PACKS = [
     // add the gestures, and cover the easy letters until it has loaded.
     staticSigns: { ...ONE_HANDED, FIST: "S", "I LOVE YOU": "I LOVE YOU" }, twoHandedSigns: false,
     words: [
-      "HELLO", "THANK YOU", "PLEASE", "YES", "NO", "HELP", "BABY", "BAD", "BATHROOM", "BOOK", "BYE",
-      "CAN", "CAR", "COFFEE", "COLD", "DAD", "DOCTOR", "DRINK", "EAT", "FINISH", "FRIEND", "GO",
-      "HAPPY", "HAVE", "HE/SHE", "HOME", "HOW", "HUNGRY", "LIKE", "LOVE", "ME/MY", "MILK", "MOM",
-      "MORE", "MORNING", "NEED", "NIGHT", "NOT", "NOW", "PLAY", "READ", "SAD", "SEE", "SICK", "SLEEP",
-      "STOP", "STORE", "THIRSTY", "TIRED", "TOMORROW", "WAIT", "WANT", "WATER", "WE", "WHAT", "WHERE",
-      "WHO", "WHY", "WORK", "YESTERDAY", "YOU", "SORRY", "I LOVE YOU"
+      "HELLO", "THANK YOU", "PLEASE", "YES", "NO", "HELP", "APPLE", "BABY", "BAD", "BATHROOM",
+      "BECAUSE", "BETTER", "BOOK", "BROTHER", "BROWN", "BYE", "CAN", "CAR", "CAT", "CHILD", "CHOCOLATE",
+      "COFFEE", "COLD", "COMPUTER", "CRY", "DAD", "DEAF", "DIRTY", "DOCTOR", "DRINK", "EAT", "FAST",
+      "FIND", "FINISH", "FIRST", "FORGET", "FRIEND", "GIRL", "GO", "GRANDPA", "HAPPY", "HAVE", "HE/SHE",
+      "HOME", "HOW", "HUNGRY", "HURRY", "HURT", "LEARN", "LIKE", "LIVE", "LOUD", "LOVE", "MAN", "MANY",
+      "ME/MY", "MILK", "MOM", "MORE", "MORNING", "NAME", "NEED", "NEW", "NICE", "NIGHT", "NOT",
+      "NOTHING", "NOW", "OLD", "ORANGE", "OUTSIDE", "PHONE", "PLAY", "PRETTY", "READ", "SAD", "SEE",
+      "SHIRT", "SICK", "SISTER", "SIT", "SLEEP", "SMILE", "SORRY", "STOP", "STORE", "STORY", "SUN",
+      "TEACHER", "THIRSTY", "TIRED", "TOMORROW", "TOOTHBRUSH", "WAIT", "WAKE", "WANT", "WASH", "WATER",
+      "WE", "WHAT", "WHEN", "WHERE", "WHO", "WHY", "WORK", "YESTERDAY", "YOU", "I LOVE YOU"
     ]
   },
   {

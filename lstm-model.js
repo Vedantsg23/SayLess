@@ -42,11 +42,16 @@ export function loadTensorFlow() {
 /** Languages that ship with ready-made words. The files are listed in assets/models. */
 export const BUILT_IN_WORDS = {
   ASL: [
-    "BABY", "BAD", "BATHROOM", "BOOK", "BYE", "CAN", "CAR", "COFFEE", "COLD", "DAD", "DOCTOR", "DRINK",
-    "EAT", "FINISH", "FRIEND", "GO", "HAPPY", "HAVE", "HE/SHE", "HELLO", "HELP", "HOME", "HOW", "HUNGRY",
-    "LIKE", "LOVE", "ME/MY", "MILK", "MOM", "MORE", "MORNING", "NEED", "NIGHT", "NO", "NOT", "NOW", "PLAY",
-    "PLEASE", "READ", "SAD", "SEE", "SICK", "SLEEP", "STOP", "STORE", "THANK YOU", "THIRSTY", "TIRED",
-    "TOMORROW", "WAIT", "WANT", "WATER", "WE", "WHAT", "WHERE", "WHO", "WHY", "WORK", "YES", "YESTERDAY"
+    "APPLE", "BABY", "BAD", "BATHROOM", "BECAUSE", "BETTER", "BOOK", "BROTHER", "BROWN", "BYE", "CAN",
+    "CAR", "CAT", "CHILD", "CHOCOLATE", "COFFEE", "COLD", "COMPUTER", "CRY", "DAD", "DEAF", "DIRTY",
+    "DOCTOR", "DRINK", "EAT", "FAST", "FIND", "FINISH", "FIRST", "FORGET", "FRIEND", "GIRL", "GO",
+    "GRANDPA", "HAPPY", "HAVE", "HE/SHE", "HELLO", "HELP", "HOME", "HOW", "HUNGRY", "HURRY", "HURT",
+    "LEARN", "LIKE", "LIVE", "LOUD", "LOVE", "MAN", "MANY", "ME/MY", "MILK", "MOM", "MORE", "MORNING",
+    "NAME", "NEED", "NEW", "NICE", "NIGHT", "NO", "NOT", "NOTHING", "NOW", "OLD", "ORANGE", "OUTSIDE",
+    "PHONE", "PLAY", "PLEASE", "PRETTY", "READ", "SAD", "SEE", "SHIRT", "SICK", "SISTER", "SIT", "SLEEP",
+    "SMILE", "SORRY", "STOP", "STORE", "STORY", "SUN", "TEACHER", "THANK YOU", "THIRSTY", "TIRED",
+    "TOMORROW", "TOOTHBRUSH", "WAIT", "WAKE", "WANT", "WASH", "WATER", "WE", "WHAT", "WHEN", "WHERE", "WHO",
+    "WHY", "WORK", "YES", "YESTERDAY", "YOU"
   ],
   ISL: ["HELLO", "THANK YOU"]
 };

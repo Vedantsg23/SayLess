@@ -11,7 +11,8 @@ of its own. The network is buildMotionModel() in lstm-model.js.
 
 It draws new windows for every batch: any speed and moment, a little turned, often
 with the end of one sign and the start of the next in the same window, as in a sentence.
-The shipped file was made with the default options on the train/ and val/ people.
+The shipped file was made with the default options on the train/ and val/ people. SCHOOL and
+TIME were turned into signs to ignore afterwards, because they were read as PLAY and NEED.
 """
 import argparse
 import base64
@@ -181,7 +182,7 @@ def main():
     parser.add_argument("--epochs", type=int, default=20)
     parser.add_argument("--windows", type=int, default=150000, help="windows in an epoch")
     parser.add_argument("--others", type=float, default=0.35, help="share of windows that show a sign to ignore")
-    parser.add_argument("--ignore", type=float, default=0.15, help="how likely signs to ignore are next to the words")
+    parser.add_argument("--ignore", type=float, default=0.3, help="how likely signs to ignore are next to the words")
     parser.add_argument("--gain", type=float, default=1.6)
     parser.add_argument("--parts", default="train,val", help="people to learn from")
     options = parser.parse_args()
