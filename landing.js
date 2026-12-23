@@ -2,13 +2,15 @@
 // Everything around the studio: the 3D signer, scroll scenes and page motion.
 // The letters the signer spells are read back by the studio's own classifier.
 
-import { createSigner, Speller } from "./signer.js";
+import { createSigner, PALM, Speller } from "./signer.js";
 import { placeHand, POSES } from "./hand-model.js";
 import { scoreShapes } from "./static-classifier.js";
 import { normalizeHand } from "./features.js";
 import { drawSkeleton, drawSolidHand, fitCanvas } from "./overlay.js";
 import { BUILT_IN_PACKS } from "./language-packs.js";
 import { BUILT_IN_WORDS } from "./lstm-model.js";
+import { loadAlphabet, toLetters, WordSpeller } from "./spelling.js";
+import { openStudio } from "./studio-window.js";
 
 const $ = (id) => document.getElementById(id);
 const all = (selector, root = document) => [...root.querySelectorAll(selector)];
@@ -25,37 +27,6 @@ const element = (tag, className = "", ...children) => {
   el.append(...children);
   return el;
 };
-
-/* ---------- Studio window ---------- */
-
-/**
- * Opens the Studio as large as the screen allows, in a window of its own. If it
- * is already open it is brought forward without a reload, which would lose the
- * sentence being signed. Phones have no separate windows, so they follow the link.
- */
-function openStudio(address) {
-  const url = new URL(address, location.href);
-  const size = `popup,left=0,top=0,width=${screen.availWidth},height=${screen.availHeight}`;
-  const studio = matchMedia("(pointer: fine)").matches ? window.open("", "sayless-studio", size) : null;
-  if (!studio) {
-    location.href = url;
-    return;
-  }
-  try {
-    if (studio.location.pathname === url.pathname) studio.location.hash = url.hash;
-    else studio.location.replace(url);
-  } catch {
-    studio.location.replace(url);
-  }
-  studio.focus();
-}
-
-document.addEventListener("click", (e) => {
-  const link = e.target.closest?.('a[href^="studio.html"]');
-  if (!link || e.defaultPrevented || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
-  e.preventDefault();
-  openStudio(link.getAttribute("href"));
-});
 
 /* ---------- Text effects ---------- */
 
@@ -259,6 +230,108 @@ function drawFooter(time) {
     time, view: { y: 1.24, distance: 4.4, yaw: 0.12 + pointer.sx * 0.2, shiftY: -0.04 },
     right: { pose: POSES["OPEN PALM"], wrist: [-0.52 + swing * 0.07, 1.34, 0.4], rotation: [0, 0, -swing * 0.32] },
     face: { yaw: 0.1 + pointer.sx * 0.5, pitch: pointer.sy * 0.2, tilt: swing * 0.03, blink: blinkAt(time), smile: 1.25 }
+  });
+}
+
+/* ---------- Spelling a visitor's word ---------- */
+
+const spell = { word: "", alphabet: null, how: {}, speller: null, clock: 0, last: 0, shown: -1, paused: still.matches, slow: false };
+const spellStage = $("spell-stage");
+
+function setWord(text) {
+  spell.word = toLetters(text);
+  spell.clock = 0;
+  spell.shown = -1;
+  spell.speller = spell.alphabet && spell.word ? new WordSpeller(spell.alphabet, spell.word) : null;
+  $("spell-letters").replaceChildren(...[...spell.word].map((letter, i) => {
+    const button = element("button", "", letter);
+    button.type = "button";
+    button.setAttribute("aria-label", `Show ${letter}`);
+    button.addEventListener("click", () => {
+      if (!spell.speller) return;
+      spell.clock = spell.speller.startOf(i);
+      showLetter(i);
+    });
+    return button;
+  }));
+  if (!spell.word) {
+    $("spell-now").textContent = "";
+    $("spell-how").textContent = "Type a word with the letters A to Z.";
+  }
+}
+
+function showLetter(index) {
+  if (index === spell.shown) return;
+  spell.shown = index;
+  [...$("spell-letters").children].forEach((button, i) => {
+    if (i === index) button.setAttribute("aria-current", "true");
+    else button.removeAttribute("aria-current");
+  });
+  const letter = spell.word[index];
+  rollTo($("spell-now"), letter);
+  $("spell-how").textContent = spell.how[letter];
+}
+
+async function loadSpelling() {
+  if (spell.alphabet) return;
+  try {
+    const [alphabet, { ASL_LETTERS }] = await Promise.all([loadAlphabet(), import("./lessons.js")]);
+    Object.assign(spell, { alphabet, how: ASL_LETTERS });
+    setWord($("spell-input").value);
+  } catch (error) {
+    console.error(error);
+    $("spell-how").textContent = "The alphabet could not be loaded. Check your connection, then type again.";
+  }
+}
+
+function setSpellToggles() {
+  $("spell-pause").textContent = spell.paused ? "Play" : "Pause";
+  $("spell-slow").setAttribute("aria-pressed", String(spell.slow));
+}
+$("spell-input").addEventListener("input", (e) => {
+  setWord(e.target.value);
+  loadSpelling();
+});
+$("spell-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  setWord($("spell-input").value);
+});
+$("spell-pause").addEventListener("click", () => {
+  spell.paused = !spell.paused;
+  setSpellToggles();
+});
+$("spell-slow").addEventListener("click", () => {
+  spell.slow = !spell.slow;
+  setSpellToggles();
+});
+setSpellToggles();
+setWord($("spell-input").value);
+
+const RESTING = { pose: POSES["OPEN PALM"], move: [0, 0, 0] };
+
+function drawSpell(time) {
+  // A tab that was in the background picks up where it stopped.
+  const passed = Math.min(100, time - spell.last);
+  spell.last = time;
+  if (spell.speller && !spell.paused) spell.clock = (spell.clock + passed * (spell.slow ? 0.45 : 1)) % spell.speller.length;
+  const now = spell.speller?.at(spell.clock) ?? RESTING;
+  if (spell.speller) showLetter(now.index);
+
+  const box = { width: spellStage.clientWidth, height: spellStage.clientHeight };
+  if (!signer) {
+    const { ctx, width, height } = fitCanvas($("spell-flat"));
+    const size = height * 0.24;
+    drawSolidHand(ctx, placeHand({ roll: 0, ...now.pose }, { x: width * (width > 820 ? 0.72 : 0.5) + now.move[0] * size, y: height * 0.5 - now.move[1] * size, size }));
+    return;
+  }
+  signer.resize(box.width, box.height);
+  pointer.sx = lerp(pointer.sx, pointer.x, 0.07);
+  pointer.sy = lerp(pointer.sy, pointer.y, 0.07);
+  const tall = box.width < box.height * 1.1;
+  signer.render({
+    time, view: { x: tall ? -0.2 : -0.12, y: tall ? 1.37 : 1.42, distance: 3.2, yaw: pointer.sx * 0.3, pitch: -pointer.sy * 0.1, shiftX: tall ? 0 : 0.2 },
+    right: { pose: now.pose, wrist: [-0.44 + now.move[0] * PALM, 1.24 + now.move[1] * PALM, 0.48], rotation: [0, 0, 0] },
+    face: { yaw: -0.12 + pointer.sx * 0.4, pitch: 0.04 + pointer.sy * 0.2, tilt: Math.sin(time / 2300) * 0.03, blink: blinkAt(time), smile: 1.15 }
   });
 }
 
@@ -584,6 +657,19 @@ $("deck").addEventListener("click", () => turnDeck(1));
 $("deck-next").addEventListener("click", () => turnDeck(1));
 $("deck-prev").addEventListener("click", () => turnDeck(-1));
 
+/* ---------- Notes ---------- */
+
+const notes = $("notes");
+function layNotes() {
+  $("notes-prev").disabled = notes.scrollLeft < 4;
+  $("notes-next").disabled = notes.scrollLeft > notes.scrollWidth - notes.clientWidth - 4;
+}
+const turnNotes = (by) => notes.scrollBy({ left: by * (notes.children[1].offsetLeft - notes.children[0].offsetLeft), behavior: still.matches ? "auto" : "smooth" });
+$("notes-prev").addEventListener("click", () => turnNotes(-1));
+$("notes-next").addEventListener("click", () => turnNotes(1));
+notes.addEventListener("scroll", layNotes, { passive: true });
+new ResizeObserver(layNotes).observe(notes);
+
 /* ---------- Navigation ---------- */
 
 const navLinks = all("[data-nav]");
@@ -659,7 +745,12 @@ const visible = new Set();
 const watch = new IntersectionObserver((entries) => {
   for (const e of entries) visible[e.isIntersecting ? "add" : "delete"](e.target);
 });
-[$("top"), $("footer"), slider, ...mediaBoxes].forEach((el) => watch.observe(el));
+new IntersectionObserver((entries, near) => {
+  if (!entries.some((e) => e.isIntersecting)) return;
+  near.disconnect();
+  loadSpelling();
+}, { rootMargin: "100%" }).observe(spellStage);
+[$("top"), $("footer"), spellStage, slider, ...mediaBoxes].forEach((el) => watch.observe(el));
 
 function loop(time) {
   requestAnimationFrame(loop);
@@ -678,14 +769,11 @@ function loop(time) {
   layNav();
   layCursor();
 
-  if (signer) {
-    const home = visible.has($("top")) ? stage : visible.has($("footer")) ? $("footer-stage") : null;
-    if (home) {
-      if (signer.canvas.parentElement !== home) home.append(signer.canvas);
-      if (home === stage) drawHero(time);
-      else drawFooter(time);
-    }
-  }
+  const home = visible.has($("top")) ? stage : visible.has(spellStage) ? spellStage : visible.has($("footer")) ? $("footer-stage") : null;
+  if (signer && home && signer.canvas.parentElement !== home) home.append(signer.canvas);
+  if (home === spellStage) drawSpell(time);
+  else if (signer && home === stage) drawHero(time);
+  else if (signer && home) drawFooter(time);
   if (visible.has(slider)) {
     thumbAt.x = lerp(thumbAt.x, thumbAt.tx, 0.14);
     thumbAt.y = lerp(thumbAt.y, thumbAt.ty, 0.14);
@@ -717,6 +805,7 @@ async function start() {
   const build = createSigner({ look: "sky" }).then((s) => { signer = s; }).catch((error) => {
     console.warn("The 3D signer could not start, showing a picture instead:", error);
     stage.classList.add("flat");
+    $("spell-flat").hidden = false;
   });
   await Promise.race([Promise.all([document.fonts?.ready, build]), patience]);
   measureType();

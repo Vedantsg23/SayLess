@@ -6,6 +6,17 @@
   <title>SayLess: sign language to speech in your browser</title>
   <meta name="description" content="Turn webcam hand signs into text and speech in real time. Train any sign language in the browser. Video never leaves your device.">
   <meta name="theme-color" content="#04121f">
+  <link rel="canonical" href="https://sayless-jet.vercel.app/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="SayLess">
+  <meta property="og:title" content="SayLess: sign language to speech in your browser">
+  <meta property="og:description" content="Turn webcam hand signs into text and speech in real time, in the sign language you choose.">
+  <meta property="og:url" content="https://sayless-jet.vercel.app/">
+  <meta property="og:image" content="https://sayless-jet.vercel.app/assets/share.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="A 3D person fingerspelling in front of the word SayLess">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -109,6 +120,26 @@
       <p class="sr" id="slide-live" aria-live="polite"></p>
     </section>
 
+    <section class="spell" id="spell" data-tone="dark">
+      <div class="hero-glow" aria-hidden="true"></div>
+      <div class="stage" id="spell-stage" aria-hidden="true"><canvas id="spell-flat" hidden></canvas></div>
+      <div class="spell-copy">
+        <h2 data-reveal>Watch It Spelled</h2>
+        <p data-reveal>Type a name. The signer spells it in the American alphabet and tells you how to make each letter.</p>
+        <form id="spell-form" data-reveal>
+          <label for="spell-input">Your word</label>
+          <input id="spell-input" value="HELLO" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done">
+        </form>
+        <div class="spell-letters" id="spell-letters" role="group" aria-label="Letters"></div>
+        <div class="spell-now"><strong class="rollbox" id="spell-now"></strong><p id="spell-how"></p></div>
+        <div class="row">
+          <button class="button" id="spell-pause" type="button">Pause</button>
+          <button class="button" id="spell-slow" type="button" aria-pressed="false">Slow</button>
+          <a class="button solid" href="learn.html#ASL" data-frame><span data-roll>Learn the alphabet</span></a>
+        </div>
+      </div>
+    </section>
+
     <section class="timeline light" id="teach">
       <div class="section-head"><h2 data-reveal>Teach It a Sign</h2><p data-reveal>Six steps</p></div>
       <div class="tl" id="tl">
@@ -153,7 +184,7 @@
             <div class="h-media"><canvas data-visual="3" aria-hidden="true"></canvas></div>
             <div class="h-copy">
               <span class="h-number" aria-hidden="true"><i>0</i><i>4</i></span>
-              <div><span class="h-label">The Match</span><h3 data-reveal>Trained on your signs.</h3><p data-lines>A small neural network scores every sign you have taught it, and knows when nothing is being signed.</p></div>
+              <div><span class="h-label">The Match</span><h3 data-reveal>Common words, and yours.</h3><p data-lines>One small neural network knows common words. Another learns the signs you record. Both know when nothing is being signed.</p></div>
             </div>
           </article>
           <article class="h-card">
@@ -192,25 +223,47 @@
       </div>
     </section>
 
-    <section class="notes light">
-      <div class="section-head"><h2 data-reveal>Before You Sign</h2></div>
-      <div class="notes-grid">
+    <section class="notes light" aria-label="Before you sign">
+      <div class="section-head">
+        <h2 data-reveal>Before You Sign</h2>
+        <div class="row" data-reveal>
+          <button class="square" id="notes-prev" type="button" aria-label="Previous notes" data-frame disabled>←</button>
+          <button class="square" id="notes-next" type="button" aria-label="More notes" data-frame>→</button>
+        </div>
+      </div>
+      <div class="notes-row" id="notes" tabindex="0" role="group" aria-label="Notes, scroll sideways for more">
           <article class="note" data-reveal>
             <span class="corners" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-            <div class="note-photo"><img src="assets/scenes/pack-jsl.webp" alt="" loading="lazy"></div>
+            <div class="note-photo"><img src="assets/scenes/note-light.webp" alt="" loading="lazy" width="560" height="560"><img src="assets/scenes/note-light-2.webp" alt="" loading="lazy" width="560" height="560"></div>
             <p class="note-meta"><span>/ Light</span><span>Setup</span></p><h3>Face the window</h3><p>Light from the front keeps every finger clear. Light from behind turns your hands into shadows, and the points start to drift.</p>
           </article>
           <article class="note" data-reveal>
             <span class="corners" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-            <div class="note-photo"><img src="assets/scenes/pack-asl.webp" alt="" loading="lazy"></div>
-            <p class="note-meta"><span>/ Words</span><span>Training</span></p><h3>Some words are ready</h3><p>ASL and ISL open with a few common words, such as HELLO and THANK YOU. Every other moving sign needs your recordings first.</p>
+            <div class="note-photo"><img src="assets/scenes/note-words.webp" alt="" loading="lazy" width="560" height="560"><img src="assets/scenes/note-words-2.webp" alt="" loading="lazy" width="560" height="560"></div>
+            <p class="note-meta"><span>/ Words</span><span>ASL</span></p><h3>Start with ready-made words</h3><p>HELLO, COFFEE and WHERE are among the 60 words ASL reads from the start. Other languages begin with fewer, and you can record any sign yourself.</p>
           </article>
           <article class="note" data-reveal>
             <span class="corners" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-            <div class="note-photo"><img src="assets/scenes/face.webp" alt="" loading="lazy"></div>
+            <div class="note-photo"><img src="assets/scenes/note-stroke.webp" alt="" loading="lazy" width="560" height="560"><img src="assets/scenes/note-stroke-2.webp" alt="" loading="lazy" width="560" height="560"></div>
+            <p class="note-meta"><span>/ Letters</span><span>ASL</span></p><h3>Draw J and Z in the air</h3><p>Hook your little finger for J, and draw a zigzag with your index finger for Z. Hold the other 24 letters still for a moment.</p>
+          </article>
+          <article class="note" data-reveal>
+            <span class="corners" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+            <div class="note-photo"><img src="assets/scenes/note-face.webp" alt="" loading="lazy" width="560" height="560"><img src="assets/scenes/note-face-2.webp" alt="" loading="lazy" width="560" height="560"></div>
             <p class="note-meta"><span>/ Faces</span><span>Grammar</span></p><h3>Raise your brows to ask</h3><p>Turn on Read face and posture, and raised brows mark a question while a head shake marks a negative.</p>
           </article>
+          <article class="note" data-reveal>
+            <span class="corners" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+            <div class="note-photo"><img src="assets/scenes/note-pause.webp" alt="" loading="lazy" width="560" height="560"><img src="assets/scenes/note-pause-2.webp" alt="" loading="lazy" width="560" height="560"></div>
+            <p class="note-meta"><span>/ Sentences</span><span>Rhythm</span></p><h3>Lower your hands to finish</h3><p>Two seconds with your hands down ends the sentence. The next sign starts a new one, and SayLess can read each aloud as you go.</p>
+          </article>
+          <article class="note" data-reveal>
+            <span class="corners" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+            <div class="note-photo"><img src="assets/scenes/note-either.webp" alt="" loading="lazy" width="560" height="560"><img src="assets/scenes/note-either-2.webp" alt="" loading="lazy" width="560" height="560"></div>
+            <p class="note-meta"><span>/ Hands</span><span>Comfort</span></p><h3>Use the hand you sign with</h3><p>Left, right or both. The words you make are written above the hand that signs them, and turn green once they are added.</p>
+          </article>
       </div>
+      <a class="button" data-reveal href="learn.html"><span data-roll>Learn your first signs</span></a>
     </section>
   </main>
 
@@ -224,7 +277,7 @@
         <small>Find it on GitHub</small>
         <a class="footer-link" href="https://github.com/Vedantsg23/SayLess" data-frame><span data-roll>Vedantsg23/SayLess</span></a>
         <a class="button" href="studio.html#start=camera" data-frame><span data-roll>Start webcam</span></a>
-        <div class="footer-links"><div><small>Explore</small><a href="#studio">Studio</a><a href="#signs">Signs</a><a href="#how">How it works</a><a href="learn.html">Learn to sign</a></div><div><small>Make</small><a href="#teach">Teach a sign</a><a href="#languages">Languages</a><a href="studio.html#tab=manage">Add a language</a></div></div>
+        <div class="footer-links"><div><small>Explore</small><a href="#studio">Studio</a><a href="#signs">Signs</a><a href="#spell">Spell a word</a><a href="#how">How it works</a><a href="learn.html">Learn to sign</a></div><div><small>Make</small><a href="#teach">Teach a sign</a><a href="#languages">Languages</a><a href="studio.html#tab=manage">Add a language</a></div></div>
       </div>
       <div class="footer-row"><span>SayLess</span><span>Webcam video stays on your device</span><a href="#top">Back to top</a></div>
     </footer>

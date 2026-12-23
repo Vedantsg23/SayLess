@@ -42,7 +42,7 @@ const written = (list) => list.map(([label, how]) => ({ label, how, kind: "text"
 
 /* ---------- American ---------- */
 
-const ASL_LETTERS = {
+export const ASL_LETTERS = {
   A: "Make a fist with your thumb resting against its side.",
   B: "Hold four fingers straight up and together, with your thumb folded across the palm.",
   C: "Curve your fingers and thumb into the shape of a C.",

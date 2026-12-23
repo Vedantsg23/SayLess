@@ -6,6 +6,17 @@
   <title>Learn sign language: SayLess</title>
   <meta name="description" content="Learn alphabets and everyday signs in eight sign languages, then practise them in front of your webcam.">
   <meta name="theme-color" content="#e9f6fe">
+  <link rel="canonical" href="https://sayless-jet.vercel.app/learn.html">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="SayLess">
+  <meta property="og:title" content="Learn sign language with SayLess">
+  <meta property="og:description" content="Learn alphabets and everyday signs in eight sign languages, then practise them in front of your webcam.">
+  <meta property="og:url" content="https://sayless-jet.vercel.app/learn.html">
+  <meta property="og:image" content="https://sayless-jet.vercel.app/assets/share.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="A 3D person fingerspelling in front of the word SayLess">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -21,7 +32,7 @@
     <a class="learn-brand" href="index.html" aria-label="SayLess, home">SayLess</a>
     <nav aria-label="Main">
       <a href="index.html">Home</a>
-      <a href="studio.html">Studio</a>
+      <a href="studio.html" data-studio>Studio</a>
       <a href="learn.html" aria-current="page">Learn</a>
     </nav>
   </header>
@@ -105,5 +116,15 @@
 
     <div class="gaps" id="gaps"></div>
   </main>
+
+  <footer class="learn-footer">
+    <div>
+      <h2>Ready to be read?</h2>
+      <p>Open the Studio and sign to your webcam. What you just practised turns into text and speech.</p>
+      <div class="row"><a class="button solid" href="studio.html" data-studio>Open the Studio</a><a class="button" href="index.html#spell">Spell your name</a></div>
+    </div>
+    <img src="assets/scenes/signer.webp" alt="" loading="lazy">
+    <div class="footer-row"><span>SayLess</span><span>Webcam video stays on your device</span><a href="https://github.com/Vedantsg23/SayLess">Code on GitHub</a></div>
+  </footer>
 </body>
 </html>

@@ -16,7 +16,7 @@ const MAX_GLOSS = 300;
 const PUBLIC_FILES = [
   "index.html", "studio.html", "style.css", "studio.css", "app.js", "landing.js", "signer.js", "language-packs.js", "features.js", "static-classifier.js",
   "lstm-model.js", "letter-model.js", "letter-motion.js", "gloss-translator.js", "sentence-rules.js", "word-input.js", "decoder.js", "storage.js", "vision.js", "overlay.js", "hand-model.js",
-  "sim-source.js", "learn.html", "learn.css", "learn.js", "lessons.js", "lesson-player.js"
+  "sim-source.js", "learn.html", "learn.css", "learn.js", "lessons.js", "lesson-player.js", "spelling.js", "studio-window.js"
 ];
 
 export function buildPrompt(signLanguage, locale) {
@@ -88,6 +88,11 @@ export function createApp({ generate, allowedOrigins = [], ratePerMinute = 30, t
   app.get("/", (req, res) => res.sendFile("index.html", { root: ROOT }));
   app.get(PUBLIC_FILES.map((file) => `/${file}`), (req, res) => res.sendFile(req.path.slice(1), { root: ROOT }));
   app.use("/assets", express.static(path.join(ROOT, "assets")));
+  app.use((req, res, next) => {
+    if (req.path.startsWith("/api")) return res.status(404).json({ error: "There is nothing at this address" });
+    if (!["GET", "HEAD"].includes(req.method)) return next();
+    res.status(404).sendFile("404.html", { root: ROOT });
+  });
 
   app.use((err, req, res, next) => {
     if (res.headersSent) return next(err);
