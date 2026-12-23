@@ -23,6 +23,7 @@ SayLess watches your hands through an ordinary webcam, turns what you sign into 
 - [Features](#features)
 - [Quick start](#quick-start)
 - [Using the Studio](#using-the-studio)
+- [Learn to sign](#learn-to-sign)
 - [Language packs](#language-packs)
 - [Ready-made words](#ready-made-words)
 - [Train and share a pack](#train-and-share-a-pack)
@@ -43,6 +44,7 @@ SayLess watches your hands through an ordinary webcam, turns what you sign into 
 | --- | --- |
 | **Letters and handshapes** | Fingerspelling and held shapes are read as soon as the webcam opens. |
 | **Ready-made words** | Six words in ASL and two in ISL work with no recording. |
+| **Lessons** | A Learn page teaches alphabets and words in all eight languages, with webcam practice and a quiz. |
 | **Your own signs** | Record a moving sign a few times and train a small network on it in the browser. |
 | **Two hands** | Both hands are tracked, for signs such as the British and Indian vowels. |
 | **Natural sentences** | `ME STORE GO YESTERDAY` becomes "I went to the store yesterday." Free-form rewriting needs a Gemini key. |
@@ -96,6 +98,27 @@ The main page introduces the project. **Start webcam** opens the Studio, a full-
 | **Auto Hybrid** | Both, switching when your hand starts or stops moving |
 
 Raise **Confidence needed** if you see wrong signs, or lower it if signs are missed.
+
+## Learn to sign
+
+![Two drawn signers show HELLO in American and THANK YOU in Indian Sign Language](assets/readme/learn.webp)
+
+**Learn** in the menu opens `learn.html`. Pick a language and a lesson, watch the sign, slow it down or mirror it, then copy it in front of your webcam. Progress is kept in your browser.
+
+| Pack | What is taught | Shown as |
+| --- | --- | --- |
+| **ASL** | Alphabet and 37 words | Pictures, and drawn signers |
+| **ISL** | 30 words and phrases | Drawn signers |
+| **BSL** | Alphabet, numbers 1 to 19, THANK YOU | Pictures and video |
+| **Auslan** | Alphabet | Pictures |
+| **JSL** | 46 kana and 17 words | Pictures, animations and text |
+| **LSF** | Alphabet and 40 words | Pictures and video |
+| **DGS** | Alphabet with Ä, Ö, Ü and SCH | Pictures |
+| **CSL** | Alphabet with ZH, CH, SH, NG, Ê and Ü | Text from the official standard |
+
+The drawn signers follow the recorded movements of real signers. Signs with no reliable, reusable source are left out, and the page says which. The webcam confirms only the [handshapes](#language-packs) and [ready-made words](#ready-made-words) that SayLess can read. You compare yourself with the example for the rest. A few minutes with a Deaf teacher will correct things this page cannot see.
+
+To add moving signs, see `tools/lesson-motion.py`. Everything a lesson shows is listed in `lessons.js`.
 
 ## Language packs
 
@@ -193,7 +216,7 @@ The network is an LSTM of 64 units, an LSTM of 32, a dense layer of 32 and a sof
 | Recognized words | Sent to Google through your server only if a Gemini key is set. |
 | Speech | Handled by your browser. Some browsers use online voices. |
 
-The page downloads its libraries, tracking models and fonts from public CDNs.
+The page downloads its libraries, tracking models and fonts from public CDNs. Lesson pictures and clips come from Wikimedia Commons, and the talk on the Learn page loads from YouTube only when you press play.
 
 ## Deploy to Vercel
 
@@ -234,6 +257,9 @@ curl -X POST http://localhost:3001/api/translate-gloss \
 SayLess/
 ├── index.html, style.css     The main page
 ├── studio.html, studio.css   The full-size webcam page
+├── learn.html, learn.css     The lessons page
+├── learn.js, lessons.js      Practice and quiz, and what is taught
+├── lesson-player.js          The drawn signer in the lessons
 ├── landing.js, signer.js     Scroll scenes and the 3D signer
 ├── app.js                    What runs the Studio
 ├── vision.js, overlay.js     Webcam tracking and drawing
@@ -246,7 +272,7 @@ SayLess/
 ├── storage.js                Saving, import and export
 ├── hand-model.js             The 3D hand behind the demos and artwork
 ├── sim-source.js             The simulated signer
-├── assets/                   Pictures, README art and ready-made models
+├── assets/                   Pictures, README art, lesson movements and ready-made models
 ├── api/                      The sentence service on Vercel
 ├── backend/                  The sentence service, run locally
 ├── tools/                    Model training and README art
@@ -287,5 +313,7 @@ The ready-made words were trained on hand positions taken from two datasets, bot
 
 - **ASL:** [PopSign ASL v2.1](https://signdata.cc.gatech.edu), by Thad Starner, Rohit Sridhar, Matthew So, Gururaj Deshpande and colleagues at the Georgia Institute of Technology and the Deaf Professional Arts Network.
 - **ISL:** [INCLUDE](https://zenodo.org/records/4010759), by Sridhar et al., AI4Bharat, ACM Multimedia 2020. This network also started from the ASL one.
+
+Lesson pictures and clips are credited beside each sign and stay under their own licenses. The drawn signers follow hand and arm positions from [PopSign ASL v1.0](https://signdata.cc.gatech.edu) and [INCLUDE](https://zenodo.org/records/4010759), both CC BY 4.0. Again, no video is included.
 
 The code is under the [MIT](LICENSE) license.

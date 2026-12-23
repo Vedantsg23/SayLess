@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Learn sign language: SayLess</title>
+  <meta name="description" content="Learn alphabets and everyday signs in eight sign languages, then practise them in front of your webcam.">
+  <meta name="theme-color" content="#e9f6fe">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@400;500;600&family=Instrument+Sans:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="learn.css">
+  <script type="module" src="learn.js"></script>
+</head>
+<body class="learn-page light" data-tone="light">
+  <a class="skip" href="#lesson">Skip to the lesson</a>
+
+  <header class="learn-nav">
+    <a class="learn-brand" href="index.html" aria-label="SayLess, home">SayLess</a>
+    <nav aria-label="Main">
+      <a href="index.html">Home</a>
+      <a href="studio.html">Studio</a>
+      <a href="learn.html" aria-current="page">Learn</a>
+    </nav>
+  </header>
+
+  <main>
+    <div class="learn-head">
+      <h1>Learn to sign</h1>
+      <p>Pick a language, watch a sign, then copy it in front of your webcam.</p>
+    </div>
+
+    <div class="learn-languages" id="languages" role="group" aria-label="Sign language to learn"></div>
+
+    <div class="lesson-bar">
+      <div class="units" id="units" role="group" aria-label="Lesson"></div>
+      <div class="progress">
+        <span id="progress-text"></span>
+        <span class="progress-track" aria-hidden="true"><i id="progress-bar"></i></span>
+      </div>
+      <button class="button" id="quiz-toggle" type="button">Quiz me</button>
+    </div>
+    <p class="unit-note" id="unit-note"></p>
+
+    <section class="lesson" id="lesson" aria-label="Lesson">
+      <div class="learn-panel">
+        <div class="demo" id="demo">
+          <canvas id="demo-canvas" role="img" hidden></canvas>
+          <div class="demo-media" id="demo-media"></div>
+          <span class="corners" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+          <div class="demo-tools" id="demo-tools">
+            <button type="button" id="play" aria-pressed="false">Pause</button>
+            <button type="button" id="slow" aria-pressed="false">Slow</button>
+            <button type="button" id="mirror" aria-pressed="false">Mirror</button>
+          </div>
+        </div>
+        <div class="sign-text" id="sign-text">
+          <h2 id="sign-label"></h2>
+          <p class="meaning" id="sign-meaning"></p>
+          <p id="sign-how"></p>
+          <p class="credit" id="sign-credit"></p>
+        </div>
+      </div>
+
+      <div class="quiz" id="quiz" hidden>
+        <h2 id="quiz-title">Which sign is this?</h2>
+        <div class="choices" id="choices"></div>
+        <p id="quiz-result" role="status"></p>
+        <button class="button solid" id="quiz-next" type="button" hidden>Next question</button>
+      </div>
+
+      <div class="learn-panel" id="practice">
+        <div class="mirror" id="viewport" data-on="false">
+          <video id="video" playsinline muted></video>
+          <canvas id="overlay" aria-hidden="true"></canvas>
+          <div class="mirror-start" id="mirror-start">
+            <h2 id="mirror-title">Your turn</h2>
+            <p id="mirror-text">Your webcam shows you next to the sign. The video stays on this device.</p>
+            <button class="button solid" id="start-camera" type="button">Start webcam</button>
+          </div>
+          <span class="target" id="target" hidden></span>
+          <i class="hold" id="hold" aria-hidden="true"></i>
+        </div>
+        <p class="feedback" id="feedback" role="status"></p>
+        <div class="row">
+          <button class="button solid" id="learned" type="button">I've got it</button>
+          <button class="button" id="previous" type="button">Previous</button>
+          <button class="button" id="next" type="button">Next sign</button>
+          <button class="link" id="stop-camera" type="button" hidden>Stop webcam</button>
+        </div>
+      </div>
+    </section>
+
+    <section aria-labelledby="tiles-title" id="tiles-section">
+      <h2 class="tiles-title" id="tiles-title"></h2>
+      <div class="tiles" id="tiles"></div>
+    </section>
+
+    <section class="watch" id="watch" hidden aria-labelledby="watch-title">
+      <div class="watch-frame" id="watch-frame"></div>
+      <div><h2 id="watch-title"></h2><p id="watch-note"></p><p><a id="watch-link" target="_blank" rel="noopener">Open on YouTube</a></p></div>
+    </section>
+
+    <div class="gaps" id="gaps"></div>
+  </main>
+</body>
+</html>
