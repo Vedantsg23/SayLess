@@ -1,16 +1,17 @@
 // app.js
 // The studio: frame loop, recognition, recording, training and all controls.
 
-import { CueDetector, FrameResampler, SlidingWindow, WINDOW_FRAMES, POSITION_VALUES, FRAME_VALUES, hasHand, motionEnergy, positionVector } from "./features.js";
+import { CueDetector, distance, FrameResampler, SlidingWindow, WINDOW_FRAMES, POSITION_VALUES, FRAME_VALUES, hasHand, motionEnergy, SIDES } from "./features.js";
 import { cleanLabel, createPack, HANDEDNESS, PackRegistry, STATIC_SETS } from "./language-packs.js";
 import { classifyStatic, PoseKNN } from "./static-classifier.js";
 import { BACKGROUND, BUILT_IN_WORDS, MIN_SAMPLES, SignModels } from "./lstm-model.js";
 import { DynamicDecoder, HoldDecoder, MotionGate } from "./decoder.js";
-import { glossToSentence, WORD_BREAK } from "./gloss-translator.js";
+import { glossToSentence, isSentenceBreak, SENTENCE_BREAKS, splitSentences, WORD_BREAK } from "./gloss-translator.js";
 import { countHands, HandTracker } from "./vision.js";
-import { drawSkeleton, drawSolidHand, fitCanvas, MotionTrail, SIDE_COLORS } from "./overlay.js";
+import { drawSkeleton, drawSolidHand, fitCanvas, HandCaption, MotionTrail, SIDE_COLORS } from "./overlay.js";
 import { MOVEMENTS, SimulatedSource } from "./sim-source.js";
 import * as store from "./storage.js";
+import { handPlaces, signingSide } from "./word-input.js";
 
 const $ = (id) => document.getElementById(id);
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -18,6 +19,11 @@ const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const MOTION_FULL_SCALE = 0.25;
 const COMMIT_FLASH_MS = 900;
 const POSE_SAMPLES = 12;
+// A guess below this is not worth showing above the hand.
+const CAPTION_CONFIDENCE = 0.5;
+const CAPTION_STALE_MS = 250;
+const CAPTION_COMMIT_MS = 1300;
+const SENTENCE_PAUSE_MS = 1800;
 
 const tracker = new HandTracker();
 const simulator = new SimulatedSource();
@@ -25,6 +31,7 @@ const models = new SignModels();
 const resampler = new FrameResampler();
 const slidingWindow = new SlidingWindow();
 const trail = new MotionTrail();
+const caption = new HandCaption();
 const gate = new MotionGate();
 const hold = new HoldDecoder();
 const dynamic = new DynamicDecoder({ ignore: BACKGROUND });
@@ -32,7 +39,7 @@ const cues = new CueDetector();
 const knn = new PoseKNN();
 
 const settings = {
-  pack: "ASL", mode: "auto", threshold: 80, endpoint: "", locales: {},
+  pack: "ASL", mode: "auto", threshold: 80, endpoint: "", locales: {}, autoSpeak: false,
   ...readSettings()
 };
 
@@ -61,7 +68,10 @@ const state = {
   tokens: [],
   sentence: "",
   sentenceVersion: 0,
-  rewritten: false,
+  rewritten: new Map(),
+  caption: null,
+  side: null,
+  handSeenAt: 0,
   cue: "neutral",
   label: null,
   capture: null,
@@ -165,6 +175,12 @@ async function loadBuiltInWords() {
     say(`The ready-made ${code} words could not be loaded. Letters and your own signs still work.`);
   }
   if (code === state.pack.code) renderPack();
+  try {
+    if (state.source === "camera") await tracker.loadFaceFinder();
+  } catch (error) {
+    // Words still work without it, only less well.
+    console.warn("Face finding is unavailable:", error);
+  }
 }
 
 function stopSource() {
@@ -194,6 +210,8 @@ function resetRecognition() {
   resampler.reset();
   slidingWindow.clear();
   trail.clear();
+  caption.clear();
+  state.caption = null;
   gate.reset();
   hold.reset();
   dynamic.reset();
@@ -229,7 +247,8 @@ function loop(now) {
       frameTimes.push(now);
       trail.push(frame.hands);
       if (frame.nonManual) noteCue(cues.push(frame.nonManual, frame.time));
-      for (const vector of resampler.push(frame)) onTick(vector, frame);
+      for (const tick of resampler.ticks(frame)) onTick(tick.vector, frame, handPlaces(tick));
+      watchForPause(frame);
     }
   } catch (error) {
     console.error(error);
@@ -243,9 +262,9 @@ function loop(now) {
 }
 
 /** Runs 30 times a second, whatever the camera delivers. */
-function onTick(vector, frame) {
+function onTick(vector, frame, place = null) {
   state.tick++;
-  slidingWindow.push(vector);
+  slidingWindow.push(vector, place);
   const moving = gate.push(motionEnergy(vector), frame.time);
   if (state.capture) state.capture(vector);
   // Training can stall the frame loop, which makes a moving hand look held.
@@ -271,18 +290,20 @@ function readStatic(vector, frame) {
   if (commit) commitToken(commit, "static", frame.time);
   if (frame.time < state.flashUntil) return;
   showMatches(reading ? [reading] : [], "static");
+  state.side = reading?.side ?? null;
   if (reading) showReading("static", reading.label, `${Math.round(reading.confidence * 100)}% match, hold to add`, progress);
   else showReading("static", hasHand(vector) ? "Unknown shape" : "No hand", hasHand(vector) ? "Capture it under Train to teach it" : "Show a hand to the camera", 0);
 }
 
 async function readDynamic(time) {
-  if (!slidingWindow.full || slidingWindow.coverage < 0.5) {
-    showReading("dynamic", slidingWindow.coverage < 0.5 ? "No hand" : "Filling window", "Needs 30 frames with a hand in view", 0);
+  const tooFew = slidingWindow.coverage < models.coverageNeeded(state.pack.code);
+  if (!slidingWindow.full || tooFew) {
+    showReading("dynamic", tooFew ? "No hand" : "Filling window", "Needs 30 frames with a hand in view", 0);
     return;
   }
   if (state.tick % 2) return;
   const code = state.pack.code;
-  const reading = await models.predict(code, slidingWindow.flatten());
+  const reading = await models.predict(code, slidingWindow);
   // The language may have changed while the prediction was running.
   if (!reading || code !== state.pack.code || state.recording || state.source === "none") return;
   const { ranked, commit } = dynamic.push(reading.probabilities, reading.labels, settings.threshold / 100, time);
@@ -293,6 +314,7 @@ async function readDynamic(time) {
   if (time < state.flashUntil) return;
   showMatches(ranked.slice(0, 3), "dynamic");
   const [top] = ranked;
+  state.side = SIDES[signingSide(slidingWindow.frames)];
   showReading("dynamic", top.label === BACKGROUND ? "No sign" : top.label, `${Math.round(top.confidence * 100)}% confidence`, top.label === BACKGROUND ? 0 : top.confidence);
 }
 
@@ -301,6 +323,21 @@ function commitToken(label, kind, time) {
   state.flashUntil = time + COMMIT_FLASH_MS;
   showReading("commit", label, kind === "static" ? "Added letter or pose" : "Added sign", 1);
   renderSentence();
+}
+
+/** Lowering both hands for a moment ends the sentence, like a full stop. */
+function watchForPause(frame) {
+  if (countHands(frame.hands) || state.recording) {
+    state.handSeenAt = frame.time;
+    return;
+  }
+  if (!state.tokens.length || isSentenceBreak(state.tokens.at(-1)) || frame.time - state.handSeenAt < SENTENCE_PAUSE_MS) return;
+  const cue = activeCue();
+  state.tokens.push(SENTENCE_BREAKS[cue]);
+  state.cue = "neutral";
+  cues.reset();
+  renderSentence();
+  if (settings.autoSpeak) speakLast();
 }
 
 function noteCue(cue) {
@@ -332,6 +369,26 @@ function draw() {
   if (state.source === "sim") for (const side of drawn) drawSolidHand(ctx, frame.hands[side].points.map(project), { fill: "#24324f", edge: "#0b1222", light: "#475a80" });
   trail.draw(ctx, project, scale);
   for (const side of drawn) drawSkeleton(ctx, frame.hands[side].points.map(project), SIDE_COLORS[side], scale);
+  drawCaption(ctx, project, { left, top, width: w, height: h });
+}
+
+/** The hand that is signing, and the other one when they work together. */
+function captionHands(hands) {
+  const [main, other] = state.side === "Left" ? [hands.Left, hands.Right] : [hands.Right, hands.Left];
+  if (!main || !other) return [main ?? other].filter(Boolean);
+  const [a, b] = [main.points, other.points];
+  const together = Math.hypot(a[9].x - b[9].x, a[9].y - b[9].y) < distance(a[0], a[9]) * 4;
+  return state.side === null || together ? [main, other] : [main];
+}
+
+function drawCaption(ctx, project, box) {
+  const now = state.frame.time;
+  if (state.caption && now > state.caption.until) state.caption = null;
+  if (!state.caption) return caption.clear();
+  // Keep clear of the small readouts along the top.
+  const hud = document.querySelector(".hud.top");
+  const top = Math.max(box.top, hud ? hud.offsetTop + hud.offsetHeight : 0) + 6;
+  caption.draw(ctx, captionHands(state.frame.hands).map((hand) => hand.points.map(project)), { ...box, top, height: box.top + box.height - top }, state.caption);
 }
 
 const cells = Array.from({ length: WINDOW_FRAMES }, () => $("window-cells").appendChild(document.createElement("i")));
@@ -353,6 +410,10 @@ $("motion-mark").style.left = `${(gate.on / MOTION_FULL_SCALE) * 100}%`;
 
 function showReading(kind, label, detail, progress) {
   if (kind !== "commit" && state.frame && state.frame.time < state.flashUntil) return;
+  // Placeholders such as "No hand" come with no progress, and stay off the picture.
+  if (state.frame && progress > (kind === "dynamic" ? CAPTION_CONFIDENCE : 0)) {
+    state.caption = { text: label, kind, progress, until: state.frame.time + (kind === "commit" ? CAPTION_COMMIT_MS : CAPTION_STALE_MS) };
+  }
   $("reading").dataset.kind = kind;
   setText("reading-label", label);
   setText("reading-detail", detail);
@@ -382,24 +443,37 @@ function showMatches(list, kind) {
 
 /* ---------- Sentence ---------- */
 
-const sentenceOptions = (apiEndpoint) => ({
-  sourceSignLang: state.pack.code, targetLocale: $("locale").value, nonManualCue: activeCue(), apiEndpoint
+const sentenceOptions = (cue, apiEndpoint = "") => ({
+  sourceSignLang: state.pack.code, targetLocale: $("locale").value, nonManualCue: cue, apiEndpoint
 });
+const sentenceKey = ({ tokens, cue }) => JSON.stringify([state.pack.code, $("locale").value, cue, tokens]);
+
+/** Every signed sentence as text. Ones the server already reworded stay that way. */
+async function sentencesAsText(list, useServer = false) {
+  const texts = await Promise.all(list.map(async (part) => {
+    const key = sentenceKey(part);
+    if (!state.rewritten.has(key) && useServer) {
+      state.rewritten.set(key, await glossToSentence(part.tokens, sentenceOptions(part.cue, settings.endpoint)));
+    }
+    return state.rewritten.get(key) ?? glossToSentence(part.tokens, sentenceOptions(part.cue));
+  }));
+  return texts.filter(Boolean).join(" ");
+}
 
 async function renderSentence() {
   const version = ++state.sentenceVersion;
-  state.rewritten = false;
   const box = $("tokens");
   while (box.children.length > state.tokens.length) box.lastChild.remove();
   state.tokens.forEach((token, i) => {
-    const gap = token === WORD_BREAK;
-    const text = gap ? "␣" : token;
+    const ends = isSentenceBreak(token);
+    const gap = ends || token === WORD_BREAK;
+    const text = ends ? (token === SENTENCE_BREAKS.question ? "?" : ".") : gap ? "␣" : token;
     const className = gap ? "gap" : [...token].length > 1 ? "word" : "";
     const el = box.children[i];
     if (!el) box.append(make("span", { textContent: text, className }));
     else if (el.textContent !== text) Object.assign(el, { textContent: text, className });
   });
-  const sentence = await glossToSentence(state.tokens, sentenceOptions(""));
+  const sentence = await sentencesAsText(splitSentences(state.tokens, activeCue()));
   if (version !== state.sentenceVersion) return;
   state.sentence = sentence;
   $("polished-output").textContent = sentence;
@@ -415,15 +489,15 @@ function updateSentenceButtons() {
 
 /** Asks the sentence server for natural wording. Falls back to the current text. */
 async function rewrite() {
-  if (!state.endpointReady || state.rewritten || !state.sentence) return;
+  const parts = splitSentences(state.tokens, activeCue());
+  if (!state.endpointReady || !parts.length || parts.every((part) => state.rewritten.has(sentenceKey(part)))) return;
   const version = state.sentenceVersion;
   $("rewrite").disabled = true;
   $("rewrite").textContent = "Rewriting";
-  const sentence = await glossToSentence(state.tokens, sentenceOptions(settings.endpoint));
+  const sentence = await sentencesAsText(parts, true);
   $("rewrite").textContent = "Rewrite as a sentence";
   if (version === state.sentenceVersion) {
     state.sentence = sentence;
-    state.rewritten = true;
     $("polished-output").textContent = sentence;
   }
   updateSentenceButtons();
@@ -438,10 +512,21 @@ function findVoice(locale) {
 
 async function speak() {
   await rewrite();
-  if (!state.sentence) return;
+  if (state.sentence) speakText(state.sentence);
+}
+
+/** Says the sentence that was just finished, so both hands stay free to sign. */
+async function speakLast() {
+  const last = splitSentences(state.tokens).at(-1);
+  await rewrite();
+  const text = await sentencesAsText([last]);
+  if (text) speakText(text, false);
+}
+
+function speakText(text, interrupt = true) {
   if (!window.speechSynthesis) return say("This browser cannot speak text aloud.");
   const locale = $("locale").value;
-  const utterance = new SpeechSynthesisUtterance(state.sentence);
+  const utterance = new SpeechSynthesisUtterance(text);
   utterance.lang = locale;
   const voice = findVoice(locale);
   if (voice) utterance.voice = voice;
@@ -449,7 +534,7 @@ async function speak() {
   utterance.onerror = (e) => {
     if (e.error !== "canceled" && e.error !== "interrupted") say("The sentence could not be spoken. Check that a voice is installed on this device.");
   };
-  speechSynthesis.cancel();
+  if (interrupt) speechSynthesis.cancel();
   speechSynthesis.speak(utterance);
 }
 
@@ -957,7 +1042,7 @@ function bind() {
   on("cue", "change", renderSentence);
 
   on("add-space", "click", () => {
-    if (!state.tokens.length || state.tokens.at(-1) === WORD_BREAK) return;
+    if (!state.tokens.length || state.tokens.at(-1) === WORD_BREAK || isSentenceBreak(state.tokens.at(-1))) return;
     state.tokens.push(WORD_BREAK);
     renderSentence();
   });
@@ -981,6 +1066,14 @@ function bind() {
   });
   on("rewrite", "click", rewrite);
   on("speak", "click", speak);
+  const auto = make("input", { type: "checkbox", id: "auto-speak", checked: settings.autoSpeak });
+  auto.addEventListener("change", () => {
+    settings.autoSpeak = auto.checked;
+    saveSettings();
+  });
+  $("speak").parentElement.after(
+    make("label", { className: "switch" }, auto, make("span", { textContent: "Speak each sentence when I lower my hands" }))
+  );
 
   on("labels", "click", (e) => {
     const button = e.target.closest("button");

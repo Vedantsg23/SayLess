@@ -129,18 +129,29 @@ export function classifyRules(hands, pack) {
     for (const [shape, score] of Object.entries(scoreTwoHanded(hands))) consider(`2H:${shape}`, score);
     if (best) return best;
   }
-  const present = [hands.Left, hands.Right].filter(Boolean);
-  // With both hands up, a one-handed letter is only read when one hand is clearly raised.
-  if (present.length === 2) {
-    const [a, b] = present;
-    const size = distance(a.points[0], a.points[9]) || 1;
-    if (Math.abs(a.points[9].y - b.points[9].y) < size * 1.2) return null;
-    present.sort((x, y) => x.points[9].y - y.points[9].y).pop();
-  }
-  for (const hand of present) {
-    for (const [shape, score] of Object.entries(scoreShapes(hand))) consider(shape, score);
-  }
-  return best;
+  const read = (side) => {
+    best = null;
+    if (hands[side]) for (const [shape, score] of Object.entries(scoreShapes(hands[side]))) consider(shape, score);
+    return best && { ...best, side };
+  };
+  return chooseHand(hands, read("Left"), read("Right"));
+}
+
+/**
+ * Picks between what each hand shows. A hand that is clearly raised is the one
+ * signing. Side by side, the clearer shape wins, and two different shapes that
+ * are equally clear are not guessed at.
+ */
+export function chooseHand(hands, left, right) {
+  if (!hands.Left || !hands.Right) return left ?? right;
+  const [a, b] = [hands.Left.points, hands.Right.points];
+  const size = distance(a[0], a[9]) || 1;
+  const lower = a[9].y - b[9].y;
+  if (Math.abs(lower) >= size * 1.2) return lower > 0 ? right : left;
+  if (!left || !right) return left ?? right;
+  if (left.label === right.label) return { ...(left.confidence > right.confidence ? left : right), side: null };
+  if (Math.abs(left.confidence - right.confidence) < 0.25) return null;
+  return left.confidence > right.confidence ? left : right;
 }
 
 /* ---------- Custom poses ---------- */

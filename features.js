@@ -74,10 +74,10 @@ export function frameVector(frame, previous = null) {
   return out;
 }
 
-/** Mean in-plane speed of the wrists and fingertips, in hand-sizes per frame. */
-export function motionEnergy(vector) {
+/** Mean in-plane speed of the wrist and fingertips, in hand-sizes per frame. Reads the faster hand, or one side. */
+export function motionEnergy(vector, side = null) {
   let best = 0;
-  for (let s = 0; s < 2; s++) {
+  for (const s of side === null ? [0, 1] : [side]) {
     const base = POSITION_VALUES + s * HAND_VALUES;
     let sum = 0;
     for (const i of FINGERTIPS) sum += Math.hypot(vector[base + i * 3], vector[base + i * 3 + 1]);
@@ -86,9 +86,11 @@ export function motionEnergy(vector) {
   return best;
 }
 
-/** True when at least one hand is present in a frame vector. */
-export function hasHand(vector, offset = 0) {
-  for (let i = 0; i < POSITION_VALUES; i++) if (vector[offset + i] !== 0) return true;
+/** True when at least one hand, or the hand on one side, is present in a frame vector. */
+export function hasHand(vector, offset = 0, side = null) {
+  const from = side === null ? 0 : side * HAND_VALUES;
+  const to = side === null ? POSITION_VALUES : from + HAND_VALUES;
+  for (let i = from; i < to; i++) if (vector[offset + i] !== 0) return true;
   return false;
 }
 
@@ -115,7 +117,7 @@ function mixFrames(a, b, t) {
   const nonManual = a.nonManual && b.nonManual
     ? b.nonManual.map((v, i) => lerp(a.nonManual[i], v, t))
     : b.nonManual;
-  return { hands, nonManual };
+  return { hands, nonManual, face: b.face ?? null };
 }
 
 /**
@@ -137,18 +139,23 @@ export class FrameResampler {
 
   /** Returns zero or more frame vectors. */
   push(frame) {
+    return this.ticks(frame).map((t) => t.vector);
+  }
+
+  /** Same, with the hands and face behind each vector. */
+  ticks(frame) {
     const out = [];
     if (!this.last || frame.time - this.last.time > this.maxGapMs || frame.time <= this.last.time) {
       this.nextTime = frame.time + TICK_MS;
       this.lastTick = frame;
       this.last = frame;
-      out.push(frameVector(frame));
+      out.push({ vector: frameVector(frame), hands: frame.hands, face: frame.face ?? null });
       return out;
     }
     const span = frame.time - this.last.time;
     while (this.nextTime <= frame.time) {
       const tick = mixFrames(this.last, frame, (this.nextTime - this.last.time) / span);
-      out.push(frameVector(tick, this.lastTick));
+      out.push({ vector: frameVector(tick, this.lastTick), hands: tick.hands, face: tick.face });
       this.lastTick = tick;
       this.nextTime += TICK_MS;
     }
@@ -161,16 +168,22 @@ export class FrameResampler {
 export class SlidingWindow {
   constructor(size = WINDOW_FRAMES) {
     this.size = size;
-    this.frames = [];
+    this.clear();
   }
 
-  push(vector) {
+  /** `place` is where the hands were next to the face, or null. */
+  push(vector, place = null) {
     this.frames.push(vector);
-    if (this.frames.length > this.size) this.frames.shift();
+    this.places.push(place);
+    if (this.frames.length > this.size) {
+      this.frames.shift();
+      this.places.shift();
+    }
   }
 
   clear() {
     this.frames = [];
+    this.places = [];
   }
 
   get length() {
