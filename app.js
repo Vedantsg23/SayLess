@@ -22,6 +22,7 @@ const COMMIT_FLASH_MS = 900;
 const POSE_SAMPLES = 12;
 const MIN_STROKE_CONFIDENCE = 0.9;
 const STROKE_START_MS = 2500;
+const STROKE_STARTS = { J: "I", Z: "D" };
 const AFTER_STROKE_MS = 600;
 
 const tracker = new HandTracker();
@@ -310,9 +311,10 @@ function readStrokes(frame) {
   strokes.threshold = Math.max(MIN_STROKE_CONFIDENCE, settings.threshold / 100);
   const found = strokes.push(frame, state.letters);
   if (!found || frame.time < state.staticBlockedUntil) return;
-  // J starts as a held I. If that was already added, it was the start of this J.
+  // A pause before drawing can add the first pose as a letter. It was the start of this one.
   const { lastHeld } = state;
-  if (found.label === "J" && lastHeld?.label === "I" && state.tokens.at(-1) === "I" && frame.time - lastHeld.time < STROKE_START_MS) state.tokens.pop();
+  const start = STROKE_STARTS[found.label];
+  if (lastHeld?.label === start && state.tokens.at(-1) === start && frame.time - lastHeld.time < STROKE_START_MS) state.tokens.pop();
   commitToken(found.label, "static", frame.time);
   // The same movement must not also be read as a word, nor its last pose as a letter.
   hold.reset();
