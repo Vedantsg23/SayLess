@@ -24,6 +24,7 @@ SayLess watches your hands through an ordinary webcam, turns what you sign into 
 - [Quick start](#quick-start)
 - [Using the Studio](#using-the-studio)
 - [Learn to sign](#learn-to-sign)
+- [Watch a word spelled](#watch-a-word-spelled)
 - [Language packs](#language-packs)
 - [The ASL alphabet](#the-asl-alphabet)
 - [Ready-made words](#ready-made-words)
@@ -46,6 +47,7 @@ SayLess watches your hands through an ordinary webcam, turns what you sign into 
 | **Letters and handshapes** | The full ASL alphabet, J and Z included, and held shapes are read as soon as the webcam opens. |
 | **Ready-made words** | 60 words in ASL and two in ISL work with no recording. |
 | **Lessons** | A Learn page teaches alphabets and words in all eight languages, with webcam practice and a quiz. |
+| **A signer that spells** | Type any word on the main page, and a 3D person fingerspells it and explains each letter. |
 | **Your own signs** | Record a moving sign a few times and train a small network on it in the browser. |
 | **Either hand, or both** | Sign with your left hand, your right hand or both. Two-handed letters, such as the British and Indian vowels, are read too. |
 | **Text above your hand** | The letter or word being read is written above the hand that signs it, and turns green when it is added. |
@@ -106,7 +108,7 @@ Raise **Confidence needed** if you see wrong signs, or lower it if signs are mis
 
 ![Two drawn signers show HELLO in American and THANK YOU in Indian Sign Language](assets/readme/learn.webp)
 
-**Learn** in the menu opens `learn.html`. Pick a language and a lesson, watch the sign, slow it down or mirror it, then copy it in front of your webcam. In ASL the camera checks the whole alphabet, including J and Z, which you draw in the air. Progress is kept in your browser.
+**Learn** at the top of every page opens `learn.html`. Pick a language and a lesson, watch the sign, slow it down or mirror it, then copy it in front of your webcam. In ASL the camera checks the whole alphabet, including J and Z, which you draw in the air. Progress is kept in your browser.
 
 | Pack | What is taught | Shown as |
 | --- | --- | --- |
@@ -119,9 +121,17 @@ Raise **Confidence needed** if you see wrong signs, or lower it if signs are mis
 | **DGS** | Alphabet with Ä, Ö, Ü and SCH | Pictures |
 | **CSL** | Alphabet with ZH, CH, SH, NG, Ê and Ü | Text from the official standard |
 
-The drawn signers follow the recorded movements of real signers. Signs with no reliable, reusable source are left out, and the page says which. The webcam confirms only the [handshapes](#language-packs), [ASL letters](#the-asl-alphabet) except J and Z, and [ready-made words](#ready-made-words) that SayLess can read. You compare yourself with the example for the rest. A few minutes with a Deaf teacher will correct things this page cannot see.
+The drawn signers follow the recorded movements of real signers. Signs with no reliable, reusable source are left out, and the page says which. The webcam confirms only the [handshapes](#language-packs), [ASL letters](#the-asl-alphabet) and [ready-made words](#ready-made-words) that SayLess can read. You compare yourself with the example for the rest. A few minutes with a Deaf teacher will correct things this page cannot see.
 
 To add moving signs, see `tools/lesson-motion.py`. Everything a lesson shows is listed in `lessons.js`.
+
+## Watch a word spelled
+
+![The 3D signer spells JAZZ and explains each letter](assets/readme/spell.webp)
+
+Under **Watch It Spelled** on the main page, type a name of up to 12 letters. The 3D signer spells it in the American alphabet, draws J and Z in the air, slides double letters aside, and shows how to make each letter. Press a letter to jump to it, or **Slow** to follow along.
+
+Most handshapes, and the movements of J and Z, come from public domain recordings of real hands. A, S and T are modelled by hand. A test checks that SayLess reads every one of them as the right letter. `npm run letter-poses` rebuilds them.
 
 ## Language packs
 
@@ -300,7 +310,10 @@ SayLess/
 ├── learn.html, learn.css     The lessons page
 ├── learn.js, lessons.js      Practice and quiz, and what is taught
 ├── lesson-player.js          The drawn signer in the lessons
+├── 404.html                  Shown for addresses that do not exist
 ├── landing.js, signer.js     Scroll scenes and the 3D signer
+├── spelling.js               Spells a word with the 3D signer
+├── studio-window.js          Opens the Studio in its own window
 ├── app.js                    What runs the Studio
 ├── vision.js, overlay.js     Webcam tracking and drawing
 ├── features.js               Hand points to model inputs
@@ -332,7 +345,7 @@ npm test                    # recognizer tests, from the root folder
 cd backend && npm test      # API tests, after npm install
 ```
 
-`npm run readme-art` redraws the animated diagrams in this README.
+`npm run letter-poses` rebuilds the 3D signer's alphabet, and `npm run readme-art` redraws the animated diagrams in this README.
 
 ## Troubleshooting
 

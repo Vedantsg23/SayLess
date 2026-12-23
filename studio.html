@@ -6,6 +6,17 @@
   <title>SayLess Studio: read signs from your webcam</title>
   <meta name="description" content="Sign to your webcam and see it as text, hear it aloud, and teach the app new signs.">
   <meta name="theme-color" content="#0f172a">
+  <link rel="canonical" href="https://sayless-jet.vercel.app/studio.html">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="SayLess">
+  <meta property="og:title" content="SayLess Studio">
+  <meta property="og:description" content="Sign to your webcam and see it as text, hear it aloud, and teach the app new signs.">
+  <meta property="og:url" content="https://sayless-jet.vercel.app/studio.html">
+  <meta property="og:image" content="https://sayless-jet.vercel.app/assets/share.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="A 3D person fingerspelling in front of the word SayLess">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -24,7 +35,7 @@
       <span class="badge" id="handedness">1-Hand</span>
       <span class="badge" id="model-status" data-state="untrained">Needs training</span>
     </div>
-    <a class="button small" href="learn.html">Learn signs</a>
+    <a class="button small" id="learn" href="learn.html" target="_blank">Learn signs</a>
     <button class="button small" id="fullscreen" type="button" aria-pressed="false" hidden>Full screen</button>
   </header>
 
@@ -94,7 +105,7 @@
         <div class="tokens" id="tokens" aria-label="Recognized signs"></div>
         <p class="sentence" id="polished-output" aria-live="polite"></p>
         <p class="hint">Lower your hands for two seconds to finish a sentence.</p>
-        <div class="row tight">
+        <div class="row tight edits">
           <button class="button small" id="add-space" type="button">Space</button>
           <button class="button small" id="backspace" type="button">Backspace</button>
           <button class="button small" id="clear" type="button">Clear All</button>
