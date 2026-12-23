@@ -90,19 +90,26 @@ export class DynamicDecoder {
   }
 }
 
-/** Commits a pose once it has been held steady. It must be released to repeat. */
+/**
+ * Commits a pose once it has been held steady. It must be released to repeat.
+ * A letter of a trained alphabet that is only fairly clear counts too, but has to
+ * be held longer, so there is time to see what is being read and move away.
+ */
 export class HoldDecoder {
-  constructor({ holdMs = 800, graceMs = 160, slack = 0.25 } = {}) {
+  constructor({ holdMs = 800, unsureMs = 2000, graceMs = 160, slack = 0.25, unsure = 0.2 } = {}) {
     this.holdMs = holdMs;
+    this.unsureMs = unsureMs;
+    this.unsure = unsure;
     this.slack = slack;
     this.graceMs = graceMs;
     this.reset();
   }
 
-  /** `reading` is { label, confidence } or null. Returns { progress, commit }. */
+  /** `reading` is { label, confidence, source } or null. Returns { progress, commit }. */
   push(reading, threshold, time) {
+    const start = reading?.source === "letters" ? threshold - this.unsure : threshold;
     // A hold has to start clearly. Tracking noise after that does not restart it.
-    const needed = reading && reading.label === this.label ? threshold - this.slack : threshold;
+    const needed = reading && reading.label === this.label ? threshold - this.slack : start;
     const label = reading && reading.confidence >= needed ? reading.label : null;
     if (label && label === this.label) {
       this.seenAt = time;
@@ -111,11 +118,14 @@ export class HoldDecoder {
     } else {
       this.label = label;
       this.since = time;
+      this.clearSince = null;
       this.seenAt = time;
       this.done = false;
     }
     if (!this.label) return { progress: 0, commit: null };
-    const progress = Math.min(1, (time - this.since) / this.holdMs);
+    if (label === this.label && reading.confidence >= threshold) this.clearSince ??= time;
+    const held = Math.max((time - this.since) / this.unsureMs, this.clearSince === null ? 0 : (time - this.clearSince) / this.holdMs);
+    const progress = Math.min(1, held);
     if (progress >= 1 && !this.done) {
       this.done = true;
       return { progress, commit: this.label };
@@ -126,8 +136,8 @@ export class HoldDecoder {
   reset() {
     this.label = null;
     this.since = 0;
+    this.clearSince = null;
     this.seenAt = 0;
-    this.released = true;
     this.done = false;
   }
 }

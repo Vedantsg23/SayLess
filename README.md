@@ -161,6 +161,8 @@ The still letters were measured on three sets of hands. Each set was left out of
 | 2,400 photos of two people from ASL-HG, with clear handshapes | 97% | 1% | N |
 | 691 photos of one person at unusual angles | 81% | 2% | N T M X |
 
+- **Hold an unsure letter longer.** A letter that matches at least 60% is added after two seconds instead of 0.8. For the ASL Now! hands that raises the right letters from 81% to at most 85%, and the wrong ones from 5% to 7%. G gains most, from 43% to 56%. Raise **Confidence needed** if you get letters you did not sign.
+- **G and N:** point your index finger sideways for G. Most missed G hands pointed up. N depends on the person: in tests that left out two of the ASL-HG signers at a time, 75% to 85% were read overall.
 - **Look-alikes:** M and T, X and D, and R and U are the usual mix-ups. Face your palm to the camera. For M cover the thumb with three fingers, for X bend the index finger into a clear hook, and for R cross the fingers fully.
 - **J and Z** were tested on SigNN films kept out of the training. Quick fingerspelling by fluent signers is often too fast for them. Of 383 clips of ordinary words, 8 wrongly added a J or Z.
 - **A letter that keeps failing** can be taught: choose it under **Train Language Pack** and press **Capture held pose**. Your own poses win.
@@ -224,7 +226,7 @@ Tips: face the light, keep your shoulders in view, and add clips from more peopl
 1. **Track.** MediaPipe finds 21 points on each hand in every webcam frame.
 2. **Normalize.** Points are measured from the wrist and scaled to the hand, so distance from the camera does not matter. Speed is added, and frames are resampled to a steady 30 a second.
 3. **Classify.** A still hand goes to the handshape classifier: a small network for ASL letters, rules for the other languages, and nearest neighbours for poses you record. J and Z are read from the path of the hand. A moving hand goes to the word networks, which look at the last 30 frames.
-4. **Decide.** Five predictions are averaged, and a sign must pass the confidence threshold. Letters must be held for 800 ms, and the same word is added again only after its sign has ended.
+4. **Decide.** Five predictions are averaged, and a sign must pass the confidence threshold. Letters must be held for 800 ms, or two seconds when the match is up to 20 points below the threshold, and the same word is added again only after its sign has ended.
 5. **Speak.** The signs are rewritten as a sentence and read aloud. Without a key, grammar rules in the browser put English words in order, and add tense, articles and question marks. Other languages list the words.
 
 ![A waving hand fills the 30 frame window and is read as HELLO](assets/readme/motion.svg)
@@ -338,6 +340,7 @@ cd backend && npm test      # API tests, after npm install
 | --- | --- |
 | The webcam does not start | Press **Start webcam** again. Use `localhost` or HTTPS, allow the camera in your browser, and close other apps that use it. |
 | Hands are lost or jumpy | Face the light, and keep your whole hand and shoulders in view. |
+| J and Z are missed | Check the FPS shown in the Studio. Below 10, turn on hardware acceleration in your browser settings or close other tabs. |
 | The wrong sign appears | Raise **Confidence needed**, or record more clips of both signs and train again. |
 | A word is never recognized | Check that it is ready-made or trained. Record 10 to 15 clips, with some variety. |
 | No voice, or the wrong one | Install a voice for that language in your system settings. |

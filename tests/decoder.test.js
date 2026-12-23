@@ -101,3 +101,17 @@ test("a hold survives shaky confidence but never starts from it", () => {
   assert.deepEqual(shaky(0.9), ["D"]);
   assert.deepEqual(shaky(0.7), []);
 });
+
+test("a fairly clear letter of the alphabet is added after a longer hold", () => {
+  const added = (confidence, source, options) => {
+    const d = new HoldDecoder(options);
+    for (let t = 0; t < 3000; t += 33) if (d.push({ label: "G", confidence, source }, 0.8, t).commit) return t;
+    return null;
+  };
+  assert.ok(added(0.95, "letters") < 850);
+  const slow = added(0.65, "letters");
+  assert.ok(slow >= 2000 && slow < 2050);
+  assert.equal(added(0.5, "letters"), null);
+  assert.equal(added(0.65, "rule"), null);
+  assert.equal(added(0.65, "letters", { unsure: 0 }), null);
+});
