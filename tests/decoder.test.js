@@ -30,14 +30,18 @@ test("a dropped frame does not restart the hold, low confidence never commits", 
   for (let t = 0; t < 2000; t += 33) assert.equal(weak.push(hold("V", 0.6), 0.8, t).commit, null);
 });
 
-test("a word needs five agreeing predictions, then waits 1.5 seconds", () => {
+test("a word needs five agreeing predictions, and counts again only after it has ended", () => {
   const d = new DynamicDecoder({ ignore: "(NO SIGN)" });
   const labels = ["HELLO", "(NO SIGN)"];
   const commits = [];
-  for (let t = 0; t < 3300; t += 66) if (d.push([0.95, 0.05], labels, 0.8, t).commit) commits.push(t);
-  assert.equal(commits[0], 264);
+  const feed = (from, to, row) => {
+    for (let t = from; t < to; t += 66) if (d.push(row, labels, 0.8, t).commit) commits.push(t);
+  };
+  feed(0, 3300, [0.95, 0.05]);
+  assert.deepEqual(commits, [264]);
+  feed(3300, 3900, [0.05, 0.95]);
+  feed(3900, 4500, [0.95, 0.05]);
   assert.equal(commits.length, 2);
-  assert.ok(commits[1] - commits[0] >= 1500);
 });
 
 test("a different word can follow sooner than the same word again", () => {
@@ -50,6 +54,18 @@ test("a different word can follow sooner than the same word again", () => {
   }
   assert.deepEqual(commits.map(([word]) => word), ["WANT", "WATER"]);
   assert.ok(commits[1][1] - commits[0][1] >= 700 && commits[1][1] - commits[0][1] < 1000);
+});
+
+test("scores from before a rest do not add the last word again", () => {
+  const d = new DynamicDecoder({ ignore: "(NO SIGN)" });
+  const labels = ["PLEASE", "(NO SIGN)"];
+  const commits = [];
+  const feed = (from, to, row) => {
+    for (let t = from; t < to; t += 66) if (d.push(row, labels, 0.7, t).commit) commits.push(t);
+  };
+  feed(0, 900, [0.95, 0.05]);
+  feed(3000, 3600, [0.1, 0.9]);
+  assert.equal(commits.length, 1);
 });
 
 test("the background class is never spoken and one spike is not enough", () => {
