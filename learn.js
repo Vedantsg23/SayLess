@@ -401,14 +401,20 @@ const words = new DynamicDecoder({ ignore: BACKGROUND });
 const strokes = new StrokeDecoder();
 
 /** Lesson titles that the ready-made words file under a shorter name. */
-const READ_AS = { MOTHER: "MOM", FATHER: "DAD", GOODBYE: "BYE", I: "ME/MY", ME: "ME/MY", MY: "ME/MY" };
-const wordFor = (item) => READ_AS[item.label] ?? item.label;
-/** True for a letter that the language's trained alphabet knows, also before it has downloaded. */
-const inAlphabet = (item) => (state.unit.level === 1 || Boolean(item.spelling)) && Object.hasOwn(LETTER_MODELS, state.pack.code) && !state.lettersFailed && /^[A-Z]$/.test(item.label);
-/** Only American J and Z are drawn in the air. Indian, British and German ones are held. */
-const readsStroke = (item) => state.pack.code === "ASL" && inAlphabet(item) && MOVING_LETTERS.includes(item.label);
+const READ_AS = { MOTHER: ["MOM"], FATHER: ["DAD"], GOODBYE: ["BYE"], I: ["ME/MY"], ME: ["ME/MY"], MY: ["ME/MY", "ME"] };
+const isLetter = (item) => state.unit.level === 1 || Boolean(item.spelling);
+/** The ready-made word that a lesson teaches, if there is one. The letter I is not the word I. */
+const wordFor = (item) => (isLetter(item) ? undefined : [item.label, ...(READ_AS[item.label] ?? [])].find((word) => BUILT_IN_WORDS[state.pack.code]?.includes(word)));
+/** Letters drawn in the air. Some alphabets have none, and hold J and Z still. */
+const drawnLetters = () => state.letters?.drawn ?? (state.pack.code === "ASL" ? MOVING_LETTERS : []);
+/** True for a letter that the trained alphabet knows. Until it has downloaded, any letter may be one. */
+const inAlphabet = (item) => {
+  if (!isLetter(item) || !Object.hasOwn(LETTER_MODELS, state.pack.code) || state.lettersFailed) return false;
+  return state.letters ? state.letters.labels.includes(item.label) || drawnLetters().includes(item.label) : /^\p{L}$/u.test(item.label);
+};
+const readsStroke = (item) => inAlphabet(item) && drawnLetters().includes(item.label);
 const readsPose = (item) => Object.values(state.pack.staticSigns).includes(item.label) || (inAlphabet(item) && !readsStroke(item));
-const readsWord = (item) => Boolean(BUILT_IN_WORDS[state.pack.code]?.includes(wordFor(item)));
+const readsWord = (item) => Boolean(wordFor(item));
 
 /** What the camera looks for now: the sign itself, or the next sign or letter of a sentence. */
 const goal = () => state.steps[state.step] ?? sign();
@@ -468,6 +474,7 @@ function showHint() {
   if (state.steps.length && !state.camera) return setText("feedback", "Start your webcam and sign the sentence one word at a time. SayLess ticks off the signs it can read.");
   if (state.steps.length && !checks) return setText("feedback", `SayLess cannot check ${item.label} yet. Sign it, then press Next word.`);
   if (!checks) setText("feedback", `SayLess cannot check ${item.label} yet. Compare yourself with the example, then mark it yourself.`);
+  else if (!state.camera && inAlphabet(item) && !state.letters && state.pack.code !== "ASL") setText("feedback", `Start your webcam to try ${item.label}. SayLess checks the letters it knows.`);
   else if (!state.camera) setText("feedback", `Start your webcam and SayLess will tell you when it reads ${item.label}.`);
   else if (readsStroke(item)) setText("feedback", `Draw ${item.label} in the air with your whole hand in view.`);
   else setText("feedback", readsPose(item) ? `Hold ${item.label} still in front of the camera.` : `Sign ${item.label} with the whole movement in view.`);
@@ -526,10 +533,10 @@ function stopCamera(message = "Your webcam shows you next to the sign. The video
 }
 
 async function loadWords() {
-  if (!state.camera) return;
-  const { code } = state.pack;
   state.letters = null;
   state.lettersFailed = false;
+  if (!state.camera) return;
+  const { code } = state.pack;
   try {
     const letters = await loadLetters(code);
     if (code !== state.pack.code) return;
@@ -597,7 +604,7 @@ async function check(vector, frame, place) {
   if (state.matched || state.quiz) return;
 
   if (readsPose(item)) {
-    const reading = moving ? null : classifyStatic(frame.hands, vector.subarray(0, POSITION_VALUES), state.pack, poses, state.letters);
+    const reading = moving ? null : classifyStatic(frame.hands, vector.subarray(0, POSITION_VALUES), state.pack, poses, state.letters, frame.time);
     const right = reading?.label === item.label;
     const { progress, commit } = hold.push(right ? reading : null, THRESHOLD, frame.time);
     $("hold").style.transform = `scaleX(${progress})`;

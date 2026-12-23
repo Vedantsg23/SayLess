@@ -263,7 +263,7 @@ const ASL_WORDS = [
 const isl = words("ISL");
 const ISL_WORDS = [
   isl("greetings", "Greetings", ["HELLO", "HOW ARE YOU", "THANK YOU", "GOOD MORNING", "GOOD AFTERNOON", "GOOD EVENING", "GOOD NIGHT"]),
-  isl("me-and-you", "You and me", ["I", "YOU", "HE", "SHE", "WE", "THEY"]),
+  isl("me-and-you", "You and me", ["ME", "YOU", "HE", "SHE", "WE", "THEY"]),
   isl("family", "Family", ["MOTHER", "FATHER", "BROTHER", "SISTER", "SON", "DAUGHTER", "HUSBAND", "WIFE", "GRANDFATHER", "GRANDMOTHER", "FAMILY"]),
   isl("people", "People", ["MAN", "WOMAN", "BOY", "GIRL", "CHILD", "BABY", "FRIEND", "NEIGHBOUR"]),
   isl("jobs", "Jobs", ["TEACHER", "STUDENT", "DOCTOR", "PATIENT", "POLICE", "LAWYER", "MANAGER", "WAITER", "ARTIST", "ACTOR", "SOLDIER"]),
