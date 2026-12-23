@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import * as f from "../features.js";
 import { handOf } from "./helpers.js";
-import { HandSides } from "../vision.js";
+import { HandSides, hasGraphicsCard } from "../vision.js";
 
 const frame = (time, right, left = null) => ({ time, hands: { Left: left, Right: right }, nonManual: null });
 
@@ -109,4 +109,15 @@ test("a hand keeps its side when the tracker misnames a frame", () => {
   out = sides.push({ Left: { side: "Left", points: at(1.2) }, Right: { side: "Right", points: at(0.5) } }, 12 * 33);
   assert.equal(out.Right.points[0].x, 0.5);
   assert.equal(out.Left.points[0].x, 1.2);
+});
+
+test("tracking uses the graphics card only when there is a real one", () => {
+  const canvas = (gl) => ({ getContext: () => gl });
+  const named = (name) => canvas({ RENDERER: 1, getParameter: () => name, getExtension: () => null });
+  assert.equal(hasGraphicsCard(canvas(null)), false);
+  assert.equal(hasGraphicsCard(named("ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero)), SwiftShader driver)")), false);
+  assert.equal(hasGraphicsCard(named("ANGLE (Microsoft, Microsoft Basic Render Driver Direct3D11 vs_5_0 ps_5_0, D3D11)")), false);
+  assert.equal(hasGraphicsCard(named("llvmpipe, or similar")), false);
+  assert.equal(hasGraphicsCard(named("ANGLE (Intel, Intel(R) UHD Graphics 620 Direct3D11 vs_5_0 ps_5_0, D3D11)")), true);
+  assert.equal(hasGraphicsCard(named("Apple GPU")), true);
 });
