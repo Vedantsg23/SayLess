@@ -19,7 +19,7 @@ const QUESTIONS = { WHAT: "what", WHERE: "where", WHEN: "when", WHO: "who", WHY:
 const GREETINGS = { HELLO: "Hello", HI: "Hi", NAMASTE: "Namaste", BYE: "Goodbye", GOODBYE: "Goodbye", YES: "Yes", SORRY: "Sorry" };
 const PHRASES = [
   ["GOOD MORNING", "Good morning"], ["GOOD NIGHT", "Good night"], ["THANK YOU", "Thank you"], ["I LOVE YOU", "I love you"],
-  ["NICE MEET YOU", "Nice to meet you"]
+  ["NICE MEET YOU", "Nice to meet you"], ["HOW ARE YOU", "How are you"]
 ];
 
 // Verb: past, and how it joins the word after it.
@@ -35,12 +35,12 @@ const TAKES_VERB = list("WANT,NEED,LIKE,LOVE,HAVE");
 const NEGATIVES = list("NOT,DON'T,CAN'T,WON'T");
 // These describe a state, so "now" does not turn them into "-ing".
 const STATES = list("WANT,NEED,LIKE,LOVE,HAVE,SEE,KNOW,THINK,FINISH");
-const PEOPLE = list("MOM,DAD,FRIEND,BABY,BROTHER,SISTER,DOCTOR,BOY,GIRL,MAN,WOMAN,TEACHER,CHILD");
-const RELATIVES = list("MOM,DAD,FRIEND,BABY,BROTHER,SISTER,DOCTOR,DOG,CAT,CAR,BOOK,PHONE,SCHOOL,HOME,NAME,HOUSE,TEACHER,CHILD");
-const PLACES = list("STORE,SCHOOL,BATHROOM,DOCTOR,HOUSE");
+const PEOPLE = list("MOM,DAD,FRIEND,BABY,BROTHER,SISTER,DOCTOR,BOY,GIRL,MAN,WOMAN,TEACHER,CHILD,MOTHER,FATHER,HUSBAND,WIFE");
+const RELATIVES = list("MOM,DAD,FRIEND,BABY,BROTHER,SISTER,DOCTOR,DOG,CAT,CAR,BOOK,PHONE,SCHOOL,HOME,NAME,HOUSE,TEACHER,CHILD,MOTHER,FATHER,HUSBAND,WIFE,FAMILY");
+const PLACES = list("STORE,SCHOOL,BATHROOM,DOCTOR,HOUSE,BANK,MARKET,LIBRARY,PARK,RESTAURANT,TEMPLE,CITY");
 const UNCOUNTED = list("WATER,COFFEE,MILK,FOOD,MONEY,HELP,TIME,WORK,TEA,MORE");
 const THINGS = list("BOOK,CAR,BUS,PHONE,DOG,CAT,NAME,HOME");
-const ADJECTIVES = list("GOOD,BAD,HAPPY,SAD,SICK,HUNGRY,THIRSTY,TIRED,HOT,COLD,NICE,FINE,PRETTY,HURT,BIG,SMALL,READY,DEAF");
+const ADJECTIVES = list("GOOD,BAD,HAPPY,SAD,SICK,HUNGRY,THIRSTY,TIRED,HOT,COLD,NICE,FINE,PRETTY,HURT,BIG,SMALL,READY,DEAF,NEW,OLD,YOUNG,FAST,SLOW,ALRIGHT");
 
 const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 const article = (word) => (/^[aeiou]/i.test(word) ? "an" : "a");
@@ -295,7 +295,7 @@ export function buildSentence(gloss, cue = "neutral") {
   const main = words.join(" ") === "NO" ? "No." : clause(words, cue);
   const opening = openers.map((o, i) => (i ? o.charAt(0).toLowerCase() + o.slice(1) : o)).join(", ").replace(/, i love/g, ", I love");
   if (!opening) return main + closer;
-  if (!main) return `${opening}${cue === "question" ? "?" : "."}${closer}`;
+  if (!main) return `${opening}${cue === "question" || openers.at(-1) === "How are you" ? "?" : "."}${closer}`;
   const follows = /^(I|I'm)\b/.test(main) ? main : main.charAt(0).toLowerCase() + main.slice(1);
   return `${opening}, ${openers.at(-1) === "Thank you" ? main : follows}${closer}`.replace(/^((?:.*, )?Thank you), /i, "$1. ");
 }

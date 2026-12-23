@@ -48,7 +48,13 @@ export const BUILT_IN_WORDS = {
     "PLEASE", "READ", "SAD", "SEE", "SICK", "SLEEP", "STOP", "STORE", "THANK YOU", "THIRSTY", "TIRED",
     "TOMORROW", "WAIT", "WANT", "WATER", "WE", "WHAT", "WHERE", "WHO", "WHY", "WORK", "YES", "YESTERDAY"
   ],
-  ISL: ["HELLO", "THANK YOU"]
+  ISL: [
+    "ALRIGHT", "BABY", "BAD", "BANK", "BICYCLE", "BROTHER", "BUS", "CAR", "CITY", "COLD", "DOCTOR", "DOOR",
+    "FAMILY", "FAST", "FATHER", "HAPPY", "HE/SHE", "HELLO", "HOT", "HOUSE", "HOW ARE YOU", "HUSBAND",
+    "ME", "INDIA", "IT", "LIBRARY", "MAN", "MARKET", "MONTH", "MOTHER", "NEW", "OLD", "PARK", "PLANE", "RESTAURANT",
+    "SAD", "SCHOOL", "SICK", "SLOW", "TEACHER", "TEMPLE", "THANK YOU", "THEY", "TIME", "TRAIN", "WEEK", "WIFE",
+    "WINDOW", "WOMAN", "YEAR", "YESTERDAY", "YOU", "YOUNG"
+  ]
 };
 
 export const modelUrl = (code) => `indexeddb://sign-lstm-${code}`;

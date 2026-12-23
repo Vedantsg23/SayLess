@@ -39,7 +39,14 @@ export const BUILT_IN_PACKS = [
     code: "ISL", flag: "🇮🇳", name: "Indian Sign Language", region: "India",
     handedness: "2-Hand", locales: ["en-IN", "hi-IN"],
     staticSigns: { ...TWO_HANDED, "2H:NAMASTE": "NAMASTE", "OPEN PALM": "5" }, twoHandedSigns: true,
-    words: ["NAMASTE", "HELLO", "THANK YOU", "WATER", "HELP", "YES", "NO", "GOOD MORNING"]
+    words: [
+      "NAMASTE", "HELLO", "THANK YOU", "WATER", "HELP", "YES", "NO", "GOOD MORNING", "ALRIGHT", "BABY",
+      "BAD", "BANK", "BICYCLE", "BROTHER", "BUS", "CAR", "CITY", "COLD", "DOCTOR", "DOOR", "FAMILY", "FAST",
+      "FATHER", "HAPPY", "HE/SHE", "HOT", "HOUSE", "HOW ARE YOU", "HUSBAND", "ME", "INDIA", "IT",
+      "LIBRARY", "MAN", "MARKET", "MONTH", "MOTHER", "NEW", "OLD", "PARK", "PLANE", "RESTAURANT", "SAD", "SCHOOL",
+      "SICK", "SLOW", "TEACHER", "TEMPLE", "THEY", "TIME", "TRAIN", "WEEK", "WIFE", "WINDOW", "WOMAN", "YEAR",
+      "YESTERDAY", "YOU", "YOUNG"
+    ]
   },
   {
     code: "BSL", flag: "🇬🇧", name: "British Sign Language", region: "United Kingdom",
