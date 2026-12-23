@@ -71,8 +71,9 @@ export function strokeFeatures(history, from, to) {
 }
 
 export class StrokeDecoder {
-  constructor({ threshold = 0.9, repeats = 2 } = {}) {
+  constructor({ threshold = 0.9, repeats = 2, restMs = 700 } = {}) {
     this.threshold = threshold;
+    this.restMs = restMs;
     this.repeats = repeats;
     this.reset();
   }
@@ -80,10 +81,12 @@ export class StrokeDecoder {
   reset() {
     this.tracks = { Left: [], Right: [] };
     this.last = { Left: null, Right: null };
+    this.restUntil = -Infinity;
   }
 
   /** Takes one tracked frame. Returns { label, confidence, side } when a letter was just drawn. */
   push(frame, reader) {
+    if (frame.time < this.restUntil) return null;
     for (const side of SIDES) {
       const hand = frame.hands[side];
       if (!hand) continue;
@@ -95,8 +98,9 @@ export class StrokeDecoder {
       const count = found && before?.label === found.label ? before.count + 1 : 1;
       this.last[side] = found && { label: found.label, count };
       if (found && count >= this.repeats) {
-        // Start afresh, or the same stroke would be read again in a longer window.
+        // Start afresh, or the end of a slow stroke would be read as another letter.
         this.reset();
+        this.restUntil = frame.time + this.restMs;
         return { ...found, side };
       }
     }
