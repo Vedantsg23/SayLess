@@ -1,1 +1,287 @@
-# SayLess
+<div align="center">
+
+![SayLess: a tracked hand spells V, O, I, L, A](assets/readme/banner.svg)
+
+**Real-time sign language to text and speech, in your browser.**
+
+[![Live app](https://img.shields.io/badge/live_app-open-0284c7)](https://sayless-jet.vercel.app)
+[![License: MIT](https://img.shields.io/badge/license-MIT-0369a1)](LICENSE)
+[![Node.js 22+](https://img.shields.io/badge/node.js-22%2B-075985)](https://nodejs.org)
+[![8 language packs](https://img.shields.io/badge/language_packs-8-38bdf8)](#language-packs)
+
+[Quick start](#quick-start) · [Language packs](#language-packs) · [Train a sign](#train-and-share-a-pack) · [How it works](#how-it-works) · [Deploy](#deploy-to-vercel)
+
+</div>
+
+SayLess watches your hands through an ordinary webcam, turns what you sign into a sentence, and reads it aloud. It covers eight sign languages, and you can teach it more signs, or a whole new language, without writing code. Tracking, recording and training all happen on your own device.
+
+![The page scrolling from its opening scene](assets/readme/page.webp)
+
+<details>
+<summary><b>Contents</b></summary>
+
+- [Features](#features)
+- [Quick start](#quick-start)
+- [Using the Studio](#using-the-studio)
+- [Language packs](#language-packs)
+- [Ready-made words](#ready-made-words)
+- [Train and share a pack](#train-and-share-a-pack)
+- [How it works](#how-it-works)
+- [Privacy](#privacy)
+- [Deploy to Vercel](#deploy-to-vercel)
+- [Settings](#settings) and [API](#api)
+- [Project layout](#project-layout) and [development](#development)
+- [Troubleshooting](#troubleshooting)
+- [Contributing](#contributing)
+- [Credits and license](#credits-and-license)
+
+</details>
+
+## Features
+
+| | |
+| --- | --- |
+| **Letters and handshapes** | Fingerspelling and held shapes are read as soon as the webcam opens. |
+| **Ready-made words** | Six words in ASL and two in ISL work with no recording. |
+| **Your own signs** | Record a moving sign a few times and train a small network on it in the browser. |
+| **Two hands** | Both hands are tracked, for signs such as the British and Indian vowels. |
+| **Natural sentences** | `ME STORE GO YESTERDAY` becomes "I went to the store yesterday." Free-form rewriting needs a Gemini key. |
+| **Speech** | The sentence is read aloud in the pack's language, using your browser's voices. |
+| **Faces and posture** | Optional tracking notices raised brows for questions and head shakes for negation. |
+| **Portable packs** | Export a language with its recordings and trained model as one JSON file. |
+
+![The Studio reading handshapes from its simulated hand](assets/readme/studio.webp)
+
+<sub>Recorded with the built-in simulated hand, which goes through the same recognition as a webcam. To try it, press <b>Use a simulated hand</b>.</sub>
+
+> [!IMPORTANT]
+> Only the [ready-made words](#ready-made-words) below work without recordings, and they miss some signs and sometimes react to signs they do not know. Every other moving sign needs your own recordings first. The built-in shapes cover part of each alphabet, and they are simple rules, not a certified interpreter. Please don't rely on SayLess for medical, legal or emergency communication.
+
+## Quick start
+
+You need [Node.js 22 or newer](https://nodejs.org) and a current Chrome, Edge, Firefox or Safari.
+
+**1. Install**
+
+```bash
+git clone https://github.com/Vedantsg23/SayLess.git
+cd SayLess/backend
+npm install
+```
+
+**2. Start**
+
+```bash
+npm start
+```
+
+Open **http://localhost:3001** and press **Start webcam**. Browsers allow webcams only on `localhost` or HTTPS, so opening `index.html` as a file will not work.
+
+To get natural sentences, copy `backend/.env.example` to `backend/.env`, add a key from [Google AI Studio](https://aistudio.google.com/apikey) as `GOOGLE_API_KEY`, and restart. `.env` is ignored by git.
+
+## Using the Studio
+
+1. Choose a sign language, then press **Start webcam** and allow access.
+2. Hold a letter until the ring closes, or make a word at a normal pace. It appears under **Your sentence**.
+3. Press **Space** to end a fingerspelled word. **Backspace** and **Clear All** fix mistakes.
+4. Press **Speak** to hear the sentence, or **Copy Text** to use it elsewhere.
+
+| Mode | What it reads |
+| --- | --- |
+| **Static** | Held letters and handshapes only |
+| **Dynamic LSTM** | Moving signs only |
+| **Auto Hybrid** | Both, switching when your hand starts or stops moving |
+
+Raise **Confidence needed** if you see wrong signs, or lower it if signs are missed.
+
+## Language packs
+
+![Handshapes read without training](assets/readme/handshapes.svg)
+
+These handshapes are read without training. Open palm works too, and the exact set depends on the language.
+
+| Pack | Hands | Voices | Built-in handshapes |
+| --- | --- | --- | --- |
+| **ASL** American | One | `en-US` | A B C I L O V W Y, I LOVE YOU |
+| **ISL** Indian | Two | `en-IN`, `hi-IN` | Vowels A E I O U, C, NAMASTE |
+| **BSL** British | Two | `en-GB` | Vowels A E I O U, C |
+| **Auslan** Australian | Two | `en-AU` | Vowels A E I O U, C |
+| **JSL** Japanese | One | `ja-JP` | Seven kana shapes |
+| **LSF** French | One | `fr-FR` | A B C I L O V W Y |
+| **DGS** German | One | `de-DE` | A B C I L O V W Y |
+| **CSL** Chinese | One or two | `zh-CN` | B C L O V W Y |
+
+Every pack also reads open palm, fist and thumbs up. To add another language, press **+ Add Language** under **Manage Languages**.
+
+## Ready-made words
+
+| Pack | Word | Recognized | Tested on |
+| --- | --- | --- | --- |
+| ASL | PLEASE | 100% | 60 clips |
+| ASL | YES | 88% | 60 clips |
+| ASL | NO | 83% | 60 clips |
+| ASL | HELLO | 73% | 60 clips |
+| ASL | THANK YOU | 72% | 60 clips |
+| ASL | HELP | 71% | 48 clips |
+| ISL | THANK YOU | 86% | 21 clips |
+| ISL | HELLO | 71% | 21 clips |
+
+These are clips played through the app's own features, network and decoder at the default 80% threshold, from people the network was not trained on. None of these words was read as another. Most ASL misses are phone clips where the hand is in view for too short a time.
+
+- **ASL** comes from ten test signers. Of 240 clips of other signs, 9% wrongly added a word. GOOD, for example, can be read as THANK YOU.
+- **ISL is an early version.** Its source has 21 clips a word from only about six people, and signs differ between regions of India. Signers were told apart by recording order, because the source does not name them. The words were mostly missed for one group of clips. About 4% of other signs wrongly added a word.
+
+Your own recordings are used alongside these words, and win when a sign matches both. To improve a ready-made word, record it under **Train Language Pack** and train.
+
+Words left out: GOOD MORNING in ISL was often confused with GOOD AFTERNOON. No recordings with a suitable licence were found for SORRY in ASL, or for WATER, HELP, YES and NO in ISL. I LOVE YOU and NAMASTE work as held poses.
+
+To rebuild the networks, see `tools/extract-hands.py` and `tools/train-words.js`.
+
+## Train and share a pack
+
+![Record clips, train in the browser, share one file](assets/readme/training.svg)
+
+1. In the Studio, choose a language and press **Start webcam**. For a language that is not listed, use **Manage Languages**, then **+ Add Language**.
+2. Open **Train Language Pack** and pick a word, or type a new one.
+3. Press **Record motion** and make the sign after the countdown. Each clip lasts one second. Record **10 to 15 clips** of each sign, varying your position and speed a little.
+4. Repeat for every word you want. For a still handshape, press **Capture held pose** instead. It needs no training.
+5. Press **Train LSTM Model** and keep the tab open. The model is saved in your browser.
+6. Go back to **Live Recognition** and sign.
+7. In **Manage Languages**, press **Export JSON** to save the pack as one JSON file. Anyone can load it with **Import JSON**, model included.
+
+An exported pack contains hand positions, not video. If face and posture tracking was on, it also holds a few face and shoulder measurements.
+
+Tips: face the light, keep your shoulders in view, and add clips from more people if others will use the pack.
+
+## How it works
+
+![Webcam, MediaPipe, features, classifier, gloss, voice](assets/readme/pipeline.svg)
+
+1. **Track.** MediaPipe finds 21 points on each hand in every webcam frame.
+2. **Normalize.** Points are measured from the wrist and scaled to the hand, so distance from the camera does not matter. Speed is added, and frames are resampled to a steady 30 a second.
+3. **Classify.** A still hand goes to the handshape classifier, which combines rules with nearest neighbours. A moving hand goes to the networks, which look at the last 30 frames.
+4. **Decide.** Five predictions are averaged, and a sign must pass the confidence threshold. Letters must be held for 800 ms, and a 1.5 second pause prevents repeats.
+5. **Speak.** The gloss is tidied, rewritten as a sentence and read aloud.
+
+![A waving hand fills the 30 frame window and is read as HELLO](assets/readme/motion.svg)
+
+```mermaid
+flowchart LR
+  cam[Webcam] --> mp[MediaPipe]
+  mp --> f[Position and speed]
+  f -->|still hand| s[Rules and KNN]
+  f -->|moving hand| l[Ready-made and trained LSTM]
+  s --> g[Gloss]
+  l --> g
+  g -->|offline| r[Phrase rules]
+  g -->|with a key| ai[Express proxy and Gemini]
+  r --> v[Text and speech]
+  ai --> v
+```
+
+The network is an LSTM of 64 units, an LSTM of 32, a dense layer of 32 and a softmax, trained with Adam at 0.001. It also learns a "no sign" class, so a resting hand is not forced into a word.
+
+## Privacy
+
+| Data | Where it goes |
+| --- | --- |
+| Webcam video | Stays in your browser. It is never uploaded or saved. |
+| Recordings and trained models | Your browser's storage, until you export or delete them. |
+| Recognized words | Sent to Google through your server only if a Gemini key is set. |
+| Speech | Handled by your browser. Some browsers use online voices. |
+
+The page downloads its libraries, tracking models and fonts from public CDNs.
+
+## Deploy to Vercel
+
+The repository is ready to import at [vercel.com/new](https://vercel.com/new) with no settings to change. The page is served as static files, and `api/index.js` runs the sentence service. For natural sentences, add `GOOGLE_API_KEY` under the project's environment variables and redeploy.
+
+## Settings
+
+All are optional, and go in `backend/.env` or your host's environment variables.
+
+| Name | Default | Meaning |
+| --- | --- | --- |
+| `GOOGLE_API_KEY` | empty | Turns on natural sentences |
+| `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Model used to rewrite gloss |
+| `PORT` | `3001` | Local port |
+| `ALLOWED_ORIGINS` | `localhost:3000` | Other sites allowed to call the API |
+| `RATE_LIMIT` | `30` | Requests a minute from one address |
+| `TRUST_PROXY` | `0` (`1` on Vercel) | Reverse proxies in front of the server |
+
+## API
+
+`POST /api/translate-gloss` turns gloss into a sentence. The prompt stays on the server.
+
+```bash
+curl -X POST http://localhost:3001/api/translate-gloss \
+  -H "Content-Type: application/json" \
+  -d '{"gloss":"ME STORE GO YESTERDAY","cue":"neutral","sourceSignLang":"ASL","targetLocale":"en-US"}'
+```
+
+```json
+{ "sentence": "I went to the store yesterday." }
+```
+
+`cue` is `neutral`, `question` or `negation`. Gloss can be up to 300 characters. Without a key the route answers `503`, and the app uses its offline rules. `GET /api/health` reports whether a key is set.
+
+## Project layout
+
+```text
+SayLess/
+├── index.html, style.css     The page
+├── landing.js, signer.js     Scroll scenes and the 3D signer
+├── app.js                    The Studio
+├── vision.js, overlay.js     Webcam tracking and drawing
+├── features.js               Hand points to model inputs
+├── static-classifier.js      Letters and handshapes
+├── lstm-model.js             Moving signs: training and prediction
+├── decoder.js                Smoothing, holds and pauses
+├── gloss-translator.js       Signs to a sentence
+├── language-packs.js         The eight packs
+├── storage.js                Saving, import and export
+├── hand-model.js             The 3D hand behind the demos and artwork
+├── sim-source.js             The simulated signer
+├── assets/                   Pictures, README art and ready-made models
+├── api/                      The sentence service on Vercel
+├── backend/                  The sentence service, run locally
+├── tools/                    Model training and README art
+└── tests/                    Unit tests
+```
+
+## Development
+
+There is no build step. Edit a file and reload.
+
+```bash
+npm test                    # recognizer tests, from the root folder
+cd backend && npm test      # API tests, after npm install
+```
+
+`npm run readme-art` redraws the animated diagrams in this README.
+
+## Troubleshooting
+
+| Problem | Try this |
+| --- | --- |
+| The webcam does not start | Use `localhost` or HTTPS, allow the camera in your browser, and close other apps that use it. |
+| Hands are lost or jumpy | Face the light, and keep your whole hand and shoulders in view. |
+| The wrong sign appears | Raise **Confidence needed**, or record more clips of both signs and train again. |
+| A word is never recognized | Check that it is ready-made or trained. Record 10 to 15 clips, with some variety. |
+| No voice, or the wrong one | Install a voice for that language in your system settings. |
+| Sentences stay literal | Set `GOOGLE_API_KEY` and restart. The offline rules know only a few phrases. |
+
+## Contributing
+
+Corrections from Deaf signers and native users of any sign language are especially welcome. [Open an issue](https://github.com/Vedantsg23/SayLess/issues), or send an exported pack that you are happy to share publicly.
+
+## Credits and license
+
+Hand tracking by [MediaPipe](https://ai.google.dev/edge/mediapipe), training by [TensorFlow.js](https://www.tensorflow.org/js), 3D by [three.js](https://threejs.org). The page's layout and motion take inspiration from Hyperiux's Emma Parker template, with its own code, artwork and copy.
+
+The ready-made words were trained on hand positions taken from two datasets, both licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). No video from either is included.
+
+- **ASL:** [PopSign ASL v2.1](https://signdata.cc.gatech.edu), by Thad Starner, Rohit Sridhar, Matthew So, Gururaj Deshpande and colleagues at the Georgia Institute of Technology and the Deaf Professional Arts Network.
+- **ISL:** [INCLUDE](https://zenodo.org/records/4010759), by Sridhar et al., AI4Bharat, ACM Multimedia 2020. This network also started from the ASL one.
+
+The code is under the [MIT](LICENSE) license.

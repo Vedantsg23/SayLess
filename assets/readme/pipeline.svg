@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 200" role="img" aria-label="Webcam, MediaPipe, features, classifier, gloss, voice">
+<rect width="1200" height="200" rx="18" fill="#04121f"/><path d="M30 100H1170" stroke="#38bdf8" stroke-width="3" stroke-dasharray="4 10"><animate attributeName="stroke-dashoffset" from="14" to="0" dur=".6s" repeatCount="indefinite"/></path>
+<g font-family="'Host Grotesk','Segoe UI',system-ui,sans-serif"><rect x="30" y="50" width="170" height="100" rx="10" fill="#0b3a5c" stroke="#38bdf8" stroke-opacity=".35"/>
+<rect x="30" y="50" width="170" height="100" rx="10" fill="#0284c7" opacity="0"><animate attributeName="opacity" dur="6s" repeatCount="indefinite" keyTimes="0.0000;0.0000;0.0200;0.1967;0.2167;1.0000" values="0;0;1;1;0;0"/></rect>
+<text x="115" y="97" text-anchor="middle" font-size="23" fill="#fff">Webcam</text><text x="115" y="125" text-anchor="middle" font-size="15" fill="#bae6fd">your browser</text>
+<rect x="224" y="50" width="170" height="100" rx="10" fill="#0b3a5c" stroke="#38bdf8" stroke-opacity=".35"/>
+<rect x="224" y="50" width="170" height="100" rx="10" fill="#0284c7" opacity="0"><animate attributeName="opacity" dur="6s" repeatCount="indefinite" keyTimes="0.0000;0.1500;0.1700;0.3467;0.3667;1.0000" values="0;0;1;1;0;0"/></rect>
+<text x="309" y="97" text-anchor="middle" font-size="23" fill="#fff">MediaPipe</text><text x="309" y="125" text-anchor="middle" font-size="15" fill="#bae6fd">21 points a hand</text>
+<rect x="418" y="50" width="170" height="100" rx="10" fill="#0b3a5c" stroke="#38bdf8" stroke-opacity=".35"/>
+<rect x="418" y="50" width="170" height="100" rx="10" fill="#0284c7" opacity="0"><animate attributeName="opacity" dur="6s" repeatCount="indefinite" keyTimes="0.0000;0.3000;0.3200;0.4967;0.5167;1.0000" values="0;0;1;1;0;0"/></rect>
+<text x="503" y="97" text-anchor="middle" font-size="23" fill="#fff">Features</text><text x="503" y="125" text-anchor="middle" font-size="15" fill="#bae6fd">30 frame window</text>
+<rect x="612" y="50" width="170" height="100" rx="10" fill="#0b3a5c" stroke="#38bdf8" stroke-opacity=".35"/>
+<rect x="612" y="50" width="170" height="100" rx="10" fill="#0284c7" opacity="0"><animate attributeName="opacity" dur="6s" repeatCount="indefinite" keyTimes="0.0000;0.4500;0.4700;0.6467;0.6667;1.0000" values="0;0;1;1;0;0"/></rect>
+<text x="697" y="97" text-anchor="middle" font-size="23" fill="#fff">Classifier</text><text x="697" y="125" text-anchor="middle" font-size="15" fill="#bae6fd">rules, KNN, LSTM</text>
+<rect x="806" y="50" width="170" height="100" rx="10" fill="#0b3a5c" stroke="#38bdf8" stroke-opacity=".35"/>
+<rect x="806" y="50" width="170" height="100" rx="10" fill="#0284c7" opacity="0"><animate attributeName="opacity" dur="6s" repeatCount="indefinite" keyTimes="0.0000;0.6000;0.6200;0.7967;0.8167;1.0000" values="0;0;1;1;0;0"/></rect>
+<text x="891" y="97" text-anchor="middle" font-size="23" fill="#fff">Gloss</text><text x="891" y="125" text-anchor="middle" font-size="15" fill="#bae6fd">ME STORE GO</text>
+<rect x="1000" y="50" width="170" height="100" rx="10" fill="#0b3a5c" stroke="#38bdf8" stroke-opacity=".35"/>
+<rect x="1000" y="50" width="170" height="100" rx="10" fill="#0284c7" opacity="0"><animate attributeName="opacity" dur="6s" repeatCount="indefinite" keyTimes="0.0000;0.7500;0.7700;0.9467;0.9667;1.0000" values="0;0;1;1;0;0"/></rect>
+<text x="1085" y="97" text-anchor="middle" font-size="23" fill="#fff">Voice</text><text x="1085" y="125" text-anchor="middle" font-size="15" fill="#bae6fd">a full sentence</text></g>
+</svg>

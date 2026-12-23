@@ -1,0 +1,399 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SayLess: sign language to speech in your browser</title>
+  <meta name="description" content="Turn webcam hand signs into text and speech in real time. Train any sign language in the browser. Video never leaves your device.">
+  <meta name="theme-color" content="#04121f">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@400;500;600&family=Instrument+Sans:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="style.css">
+  <script>document.documentElement.classList.add("js");</script>
+  <script type="module" src="landing.js"></script>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#studio">Skip to the studio</a>
+
+  <div class="loader" id="loader" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <div class="cursor-frame" id="cursor-frame" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+
+  <a class="brand" id="brand" href="#top" aria-label="SayLess, back to top"><span>SayLess</span></a>
+  <header class="nav" id="nav">
+    <nav class="pill" aria-label="Main"><span class="pill-active" id="pill-active" aria-hidden="true"></span>
+        <a href="#top" data-nav="top" data-frame><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg><span class="nav-label"><span>Home</span></span></a>
+        <a href="#studio" data-nav="studio" data-frame><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="10" r="6.500"/><circle cx="12" cy="10" r="2"/><path d="M7 20h10"/></svg><span class="nav-label"><span>Studio</span></span></a>
+        <a href="#signs" data-nav="signs" data-frame><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 13V5M12 12V3.500M16 13V5M8 13l-3-2 4 9h7l3-7V8"/></svg><span class="nav-label"><span>Signs</span></span></a>
+        <a href="#how" data-nav="how" data-frame><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h6"/></svg><span class="nav-label"><span>How it works</span></span></a>
+        <a href="#languages" data-nav="languages" data-frame><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.500"/><path d="M3.500 12h17M12 3.500c5 5 5 12 0 17M12 3.500c-5 5-5 12 0 17"/></svg><span class="nav-label"><span>Languages</span></span></a>
+    </nav>
+    <div class="pill call"><a href="#studio" data-start-camera data-frame><span data-roll>Start webcam</span></a></div>
+    <button class="menu-button" id="menu-button" type="button" aria-expanded="false" aria-controls="menu" aria-label="Open menu"><i></i><i></i></button>
+  </header>
+  <div class="menu" id="menu" inert>
+    <nav aria-label="Mobile">
+        <a href="#top"><span>Home</span><small>01</small></a>
+        <a href="#studio"><span>Studio</span><small>02</small></a>
+        <a href="#signs"><span>Signs</span><small>03</small></a>
+        <a href="#how"><span>How it works</span><small>04</small></a>
+        <a href="#languages"><span>Languages</span><small>05</small></a>
+    </nav>
+    <a class="button" href="#studio" data-start-camera><span data-roll>Start webcam</span></a>
+  </div>
+
+  <main>
+    <section class="hero" id="top" data-tone="dark" data-section="top">
+      <div class="hero-pin">
+        <div class="hero-glow" aria-hidden="true"></div>
+        <h1 class="hero-type" id="hero-type">SayLess</h1>
+        <button class="stage" id="hero-stage" type="button" aria-label="Take a picture of the signer"><img src="assets/scenes/signer.webp" alt="A 3D person fingerspelling with one raised hand"></button>
+        <div class="prints" id="prints" aria-hidden="true"></div>
+        <div class="hero-hud" data-hero-out aria-hidden="true">
+          <div class="ruler" id="ruler"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><b id="needle"></b></div>
+          <p class="ruler-scale"><span>0%</span><span>Match</span><span>100%</span></p>
+          <p class="hud-row"><span>ASL letter</span><span class="rollbox" id="hero-letter">V</span><span id="hero-match">100%</span></p>
+          <p class="hud-hint">Hover the signer, then click to take a frame.</p>
+        </div>
+        <div class="hero-copy" data-hero-out>
+          <p class="hero-line" data-lines>Sign it. <em>Hear it.</em></p>
+          <p data-lines>Your webcam reads your hands and speaks the sentence aloud, in the sign language you choose.</p>
+          <div class="row"><a class="button solid" href="#studio" data-start-camera data-frame><span data-roll>Start webcam</span></a><a class="button" href="#studio" data-start-sim data-frame><span data-roll>Try without one</span></a></div>
+        </div>
+        <div class="about" id="about">
+          <h2 data-about>Made for hands, not keyboards.</h2>
+          <p data-about>Millions of people speak with their hands every day, and most software cannot understand a word of it. SayLess watches through an ordinary webcam and turns signing into text and speech.</p>
+          <p data-about>It does not assume there is one sign language. Each has its own pack, its own signs and its own voice, and anyone can record a new one.</p>
+          <dl data-about>
+            <div><dt>Needs</dt><dd>A webcam and a browser</dd></div>
+            <div><dt>Reads</dt><dd>Letters, words, faces</dd></div>
+            <div><dt>Speaks</dt><dd>Eight languages and counting</dd></div>
+            <div><dt>Runs</dt><dd>On your own device</dd></div>
+          </dl>
+        </div>
+        <div class="hero-wash" id="hero-wash" aria-hidden="true"></div>
+      </div>
+    </section>
+
+    <section class="statement light">
+      <h2 data-words>There is no single sign language. There are more than three hundred, each with its own grammar, its own hands and its own face.</h2>
+    </section>
+
+    <section class="studio" id="studio" data-tone="dark" data-section="studio" aria-labelledby="studio-title">
+      <div class="studio-head">
+        <h2 id="studio-title">Studio</h2>
+        <div class="language-bar">
+          <label class="sr" for="language">Active sign language</label>
+          <select id="language" class="language-select"></select>
+          <span class="badge" id="handedness">1-Hand</span>
+          <span class="badge" id="model-status" data-state="untrained">Needs training</span>
+        </div>
+      </div>
+
+      <div class="studio-grid">
+        <div class="camera-column">
+          <div class="viewport" id="viewport" data-source="none">
+            <video id="video" playsinline muted></video>
+            <canvas id="overlay" aria-hidden="true"></canvas>
+            <span class="corners" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+            <div class="hud top">
+              <span id="fps">0 FPS</span>
+              <span id="hand-count">0 Hands</span>
+              <span id="engine">Idle</span>
+            </div>
+            <div class="reading" id="reading" data-kind="static">
+              <svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="28"></circle><circle id="hold-ring" cx="32" cy="32" r="28" pathLength="100"></circle></svg>
+              <div><strong id="reading-label">No sign yet</strong><span id="reading-detail">Show a hand to the camera</span></div>
+            </div>
+            <div class="countdown" id="countdown" hidden></div>
+            <div class="start" id="start">
+              <h3 id="start-title">Point your webcam at your hands</h3>
+              <p id="start-text">Tracking runs on this device. Video is never uploaded or saved.</p>
+              <div class="row">
+                <button class="button solid" id="start-camera" type="button">Start webcam</button>
+                <button class="button" id="start-sim" type="button">Use a simulated hand</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="gauges">
+            <div class="gauge">
+              <div class="gauge-label"><span>Sliding window</span><output id="window-count">0/30 frames</output></div>
+              <div class="cells" id="window-cells" aria-hidden="true"></div>
+            </div>
+            <div class="gauge">
+              <div class="gauge-label"><span>Motion energy</span><output id="motion-state">Still</output></div>
+              <div class="bar motion"><i id="motion-bar"></i><b id="motion-mark"></b></div>
+            </div>
+          </div>
+
+          <div class="camera-controls">
+            <fieldset class="segmented" id="mode">
+              <legend class="sr">Recognition mode</legend>
+              <label><input type="radio" name="mode" value="static"><span>Static</span></label>
+              <label><input type="radio" name="mode" value="dynamic"><span>Dynamic LSTM</span></label>
+              <label><input type="radio" name="mode" value="auto" checked><span>Auto Hybrid</span></label>
+            </fieldset>
+            <label class="switch"><input type="checkbox" id="non-manual"><span>Read face and posture</span></label>
+            <label class="field inline" id="movement-field" hidden><span>Simulated movement</span><select id="movement"></select></label>
+            <button class="button small" id="stop" type="button" hidden>Stop</button>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="tabs" role="tablist" aria-label="Studio panels">
+            <button role="tab" id="tab-live" aria-controls="panel-live" aria-selected="true">Live Recognition</button>
+            <button role="tab" id="tab-train" aria-controls="panel-train" aria-selected="false" tabindex="-1">Train Language Pack</button>
+            <button role="tab" id="tab-manage" aria-controls="panel-manage" aria-selected="false" tabindex="-1">Manage Languages</button>
+          </div>
+
+          <div class="tab-panel" role="tabpanel" id="panel-live" aria-labelledby="tab-live">
+            <h3>Top matches</h3>
+            <ol class="matches" id="matches"></ol>
+
+            <h3>Your sentence</h3>
+            <div class="tokens" id="tokens" aria-label="Recognized signs"></div>
+            <p class="sentence" id="polished-output" aria-live="polite"></p>
+            <div class="row tight">
+              <button class="button small" id="add-space" type="button">Space</button>
+              <button class="button small" id="backspace" type="button">Backspace</button>
+              <button class="button small" id="clear" type="button">Clear All</button>
+              <button class="button small" id="copy" type="button">Copy Text</button>
+            </div>
+            <div class="row tight">
+              <button class="button solid grow" id="speak" type="button">Speak</button>
+              <button class="button grow" id="rewrite" type="button" title="Needs a sentence server, set under Manage Languages">Rewrite as a sentence</button>
+            </div>
+
+            <div class="settings">
+              <label class="field"><span>Voice</span><select id="locale"></select></label>
+              <label class="field"><span>Facial cue</span>
+                <select id="cue">
+                  <option value="auto">Automatic</option>
+                  <option value="neutral">Neutral</option>
+                  <option value="question">Question</option>
+                  <option value="negation">Negation</option>
+                </select>
+              </label>
+              <label class="field wide"><span>Confidence needed <output id="threshold-value">80%</output></span>
+                <input type="range" id="threshold" min="50" max="99" value="80">
+              </label>
+            </div>
+          </div>
+
+          <div class="tab-panel" role="tabpanel" id="panel-train" aria-labelledby="tab-train" hidden>
+            <h3>1. Pick a sign</h3>
+            <div class="labels" id="labels" role="radiogroup" aria-label="Sign to record"></div>
+            <form class="inline-form" id="add-label">
+              <label class="sr" for="new-label">New sign</label>
+              <input id="new-label" maxlength="40" placeholder="Add a sign, such as COFFEE" autocomplete="off">
+              <button class="button small" type="submit">Add</button>
+            </form>
+
+            <h3>2. Record it</h3>
+            <p class="hint">A clip is 30 frames, about one second. Aim for 10 to 15 clips per sign, from slightly different angles and distances.</p>
+            <div class="row tight">
+              <label class="field inline"><span>Clips</span><select id="reps"><option>1</option><option selected>5</option><option>10</option></select></label>
+              <button class="button solid" id="record" type="button">Record motion</button>
+              <button class="button" id="capture" type="button">Capture held pose</button>
+            </div>
+            <button class="link" id="delete-samples" type="button">Delete recordings for this sign</button>
+
+            <h3>3. Train</h3>
+            <div class="row tight">
+              <label class="field inline"><span>Epochs</span><input id="epochs" type="number" min="5" max="150" value="35"></label>
+              <button class="button violet" id="train" type="button">Train LSTM Model</button>
+            </div>
+            <div class="bar" role="progressbar" aria-label="Training progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="train-progress"><i></i></div>
+            <p class="metrics" id="train-metrics">Held poses work as soon as you capture them. Motion signs marked ready to use need no training. The rest do.</p>
+          </div>
+
+          <div class="tab-panel" role="tabpanel" id="panel-manage" aria-labelledby="tab-manage" hidden>
+            <h3>Language packs</h3>
+            <ul class="packs" id="packs"></ul>
+            <div class="row tight">
+              <button class="button solid" id="add-language" type="button">+ Add Language</button>
+              <button class="button" id="import" type="button">Import JSON</button>
+              <button class="button" id="export" type="button">Export JSON</button>
+              <input type="file" id="import-file" accept="application/json,.json" hidden>
+            </div>
+            <button class="link" id="reset-pack" type="button">Delete all recordings in this pack</button>
+
+            <h3>Sentence server</h3>
+            <p class="hint">Optional. It turns gloss like ME STORE GO YESTERDAY into full sentences. Only the recognized words are sent.</p>
+            <form class="inline-form" id="endpoint-form">
+              <label class="sr" for="endpoint">Server address</label>
+              <input id="endpoint" type="url" placeholder="http://localhost:3001/api/translate-gloss">
+              <button class="button small" type="submit">Save</button>
+            </form>
+            <p class="hint" id="endpoint-status">Not connected. Sentences use the built-in rules.</p>
+          </div>
+          <p class="status" id="status" role="status"></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="slider" id="signs" data-tone="dark" data-section="signs" aria-roledescription="carousel" aria-label="What it reads">
+      <div class="slides" id="slides" aria-hidden="true"></div>
+      <div class="slider-body">
+        <h2 data-reveal>What It Reads</h2>
+        <div class="slide-copy">
+          <span class="slide-count"><span class="rollbox" id="slide-index">01</span> / 05</span>
+          <h3 class="rollbox" id="slide-title">Held letters</h3>
+          <p class="rollbox" id="slide-text">Fingerspelling, read from a single still hand.</p>
+        </div>
+        <p class="slider-hint" data-reveal>Five things to look for in a signing hand. Click anywhere to open the next one.</p>
+      </div>
+      <button class="next-thumb" id="next-thumb" type="button" aria-label="Show the next one"><img alt=""><span>Next</span></button>
+      <p class="sr" id="slide-live" aria-live="polite"></p>
+    </section>
+
+    <section class="timeline light" id="teach">
+      <div class="section-head"><h2 data-reveal>Teach It a Sign</h2><p data-reveal>Six steps</p></div>
+      <div class="tl" id="tl">
+        <div class="tl-line" aria-hidden="true"><i id="tl-fill"></i><b id="tl-node"></b></div>
+        <ol>
+          <li class="tl-item"><i class="tl-branch" aria-hidden="true"></i><h3 data-lines>Pick a language</h3><p data-lines>Choose one of the eight packs, or add your own with a name and a voice.</p></li>
+          <li class="tl-item"><i class="tl-branch" aria-hidden="true"></i><h3 data-lines>Start your webcam</h3><p data-lines>Sit where your hands and shoulders fit in the frame.</p></li>
+          <li class="tl-item"><i class="tl-branch" aria-hidden="true"></i><h3 data-lines>Name a sign</h3><p data-lines>Use a starter word such as HELLO, or type a new one.</p></li>
+          <li class="tl-item"><i class="tl-branch" aria-hidden="true"></i><h3 data-lines>Record it</h3><p data-lines>Each clip lasts one second. Ten to fifteen clips of a sign work well.</p></li>
+          <li class="tl-item"><i class="tl-branch" aria-hidden="true"></i><h3 data-lines>Train</h3><p data-lines>The model learns in your browser and is saved on your device.</p></li>
+          <li class="tl-item"><i class="tl-branch" aria-hidden="true"></i><h3 data-lines>Share the pack</h3><p data-lines>Export one file, and someone else can sign with it straight away.</p></li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="horizontal light" id="how" data-section="how">
+      <div class="h-pin">
+        <div class="h-track" id="h-track">
+          <div class="h-intro"><h2 data-reveal>From Hand to Sentence</h2><p class="lead" data-reveal>A sign is never just a shape.</p><p data-reveal>Every sign has a path, a pace and a face. This is what happens between your hand and the voice.</p></div>
+          <article class="h-card">
+            <div class="h-media"><canvas data-visual="0" aria-hidden="true"></canvas></div>
+            <div class="h-copy">
+              <span class="h-number" aria-hidden="true"><i>0</i><i>1</i></span>
+              <div><span class="h-label">The Hand</span><h3 data-reveal>Twenty-one points.</h3><p data-lines>MediaPipe finds up to two hands in each webcam frame and marks every joint.</p></div>
+            </div>
+          </article>
+          <article class="h-card">
+            <div class="h-media"><canvas data-visual="1" aria-hidden="true"></canvas></div>
+            <div class="h-copy">
+              <span class="h-number" aria-hidden="true"><i>0</i><i>2</i></span>
+              <div><span class="h-label">The Numbers</span><h3 data-reveal>Distance stops mattering.</h3><p data-lines>Points are measured from the wrist and scaled to the hand. Speed is kept too, so a wave is more than a flat palm.</p></div>
+            </div>
+          </article>
+          <article class="h-card">
+            <div class="h-media"><canvas data-visual="2" aria-hidden="true"></canvas></div>
+            <div class="h-copy">
+              <span class="h-number" aria-hidden="true"><i>0</i><i>3</i></span>
+              <div><span class="h-label">The Window</span><h3 data-reveal>One second of memory.</h3><p data-lines>The last 30 frames slide past. A held letter is read from one of them, a moving sign from all thirty.</p></div>
+            </div>
+          </article>
+          <article class="h-card">
+            <div class="h-media"><canvas data-visual="3" aria-hidden="true"></canvas></div>
+            <div class="h-copy">
+              <span class="h-number" aria-hidden="true"><i>0</i><i>4</i></span>
+              <div><span class="h-label">The Match</span><h3 data-reveal>Trained on your signs.</h3><p data-lines>A small neural network scores every sign you have taught it, and knows when nothing is being signed.</p></div>
+            </div>
+          </article>
+          <article class="h-card">
+            <div class="h-media"><canvas data-visual="4" aria-hidden="true"></canvas></div>
+            <div class="h-copy">
+              <span class="h-number" aria-hidden="true"><i>0</i><i>5</i></span>
+              <div><span class="h-label">The Sentence</span><h3 data-reveal>Then it speaks.</h3><p data-lines>Letters join into words, signs join into a sentence, and your device reads it aloud.</p></div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="facts light" id="facts">
+      <h2 class="sr">In numbers</h2>
+      <div class="facts-figure" aria-hidden="true">
+        <svg viewBox="0 0 124 100" id="digits"><defs><mask id="digit-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="124" height="100"><svg x="0" y="0" width="62" height="100" overflow="hidden"><g><text x="31" y="82">0</text><text x="31" y="182">1</text><text x="31" y="282">2</text><text x="31" y="382">3</text><text x="31" y="482">4</text><text x="31" y="582">5</text><text x="31" y="682">6</text><text x="31" y="782">7</text><text x="31" y="882">8</text><text x="31" y="982">9</text></g></svg><svg x="62" y="0" width="62" height="100" overflow="hidden"><g><text x="31" y="82">0</text><text x="31" y="182">1</text><text x="31" y="282">2</text><text x="31" y="382">3</text><text x="31" y="482">4</text><text x="31" y="582">5</text><text x="31" y="682">6</text><text x="31" y="782">7</text><text x="31" y="882">8</text><text x="31" y="982">9</text></g></svg></mask></defs>
+          <g mask="url(#digit-mask)"><rect width="124" height="100"/><image href="assets/scenes/two-hands.webp" x="-22" y="0" width="168" height="105" preserveAspectRatio="xMidYMid slice"/><image href="assets/scenes/motion.webp" x="-22" y="0" width="168" height="105" preserveAspectRatio="xMidYMid slice"/><image href="assets/scenes/yours.webp" x="-22" y="0" width="168" height="105" preserveAspectRatio="xMidYMid slice"/><image href="assets/scenes/letters.webp" x="-22" y="0" width="168" height="105" preserveAspectRatio="xMidYMid slice"/></g></svg>
+      </div>
+      <div class="facts-list">
+          <article class="fact"><h3 data-reveal>21 Points on Each Hand</h3><p data-reveal>Every joint and fingertip is followed in three dimensions, on both hands at once.</p><a class="button" data-reveal href="#how"><span data-roll>See how it reads</span></a></article>
+          <article class="fact"><h3 data-reveal>30 Frames in Every Sign</h3><p data-reveal>That is one second of movement, sampled at the same pace on a fast laptop or a slow one.</p><a class="button" data-reveal href="#teach"><span data-roll>Teach it a sign</span></a></article>
+          <article class="fact"><h3 data-reveal>8 Languages to Start</h3><p data-reveal>American, Indian, British, Australian, Japanese, French, German and Chinese. Add any other yourself.</p><a class="button" data-reveal href="#languages"><span data-roll>Browse the packs</span></a></article>
+          <article class="fact"><h3 data-reveal>0 Frames Uploaded</h3><p data-reveal>Tracking, recording and training all stay in your browser. The webcam picture is never sent anywhere.</p><a class="button" data-reveal href="#studio" data-start-camera><span data-roll>Start webcam</span></a></article>
+      </div>
+    </section>
+
+    <section class="languages light" id="languages" data-section="languages" aria-roledescription="carousel" aria-label="Language packs">
+      <h2 data-reveal>Pick a Language</h2>
+      <p data-reveal>Each pack keeps its own signs, recordings and model, so switching never mixes them up.</p>
+      <div class="deck" id="deck"></div>
+      <div class="deck-controls" data-reveal>
+        <button class="square" id="deck-prev" type="button" aria-label="Previous language" data-frame>←</button>
+        <span><span class="rollbox" id="deck-count">01</span> / 08</span>
+        <button class="square" id="deck-next" type="button" aria-label="Next language" data-frame>→</button>
+      </div>
+    </section>
+
+    <section class="notes light">
+      <div class="section-head"><h2 data-reveal>Before You Sign</h2></div>
+      <div class="notes-grid">
+          <article class="note" data-reveal>
+            <span class="corners" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+            <div class="note-photo"><img src="assets/scenes/pack-jsl.webp" alt="" loading="lazy"></div>
+            <p class="note-meta"><span>/ Light</span><span>Setup</span></p><h3>Face the window</h3><p>Light from the front keeps every finger clear. Light from behind turns your hands into shadows, and the points start to drift.</p>
+          </article>
+          <article class="note" data-reveal>
+            <span class="corners" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+            <div class="note-photo"><img src="assets/scenes/pack-asl.webp" alt="" loading="lazy"></div>
+            <p class="note-meta"><span>/ Words</span><span>Training</span></p><h3>Some words are ready</h3><p>ASL and ISL open with a few common words, such as HELLO and THANK YOU. Every other moving sign needs your recordings first.</p>
+          </article>
+          <article class="note" data-reveal>
+            <span class="corners" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+            <div class="note-photo"><img src="assets/scenes/face.webp" alt="" loading="lazy"></div>
+            <p class="note-meta"><span>/ Faces</span><span>Grammar</span></p><h3>Raise your brows to ask</h3><p>Turn on Read face and posture, and raised brows mark a question while a head shake marks a negative.</p>
+          </article>
+      </div>
+    </section>
+  </main>
+
+  <div class="footer-wrap" id="footer" data-tone="dark">
+    <footer class="footer">
+      <div class="hero-glow" aria-hidden="true"></div>
+      <div class="stage" id="footer-stage" aria-hidden="true"></div>
+      <div class="footer-copy">
+        <h2>Say Hello</h2>
+        <p>The code is open. Bring a language, record a pack, or fix something that gets your signs wrong.</p>
+        <small>Find it on GitHub</small>
+        <a class="footer-link" href="https://github.com/Vedantsg23/SayLess" data-frame><span data-roll>Vedantsg23/SayLess</span></a>
+        <a class="button" href="#studio" data-start-camera data-frame><span data-roll>Start webcam</span></a>
+        <div class="footer-links"><div><small>Explore</small><a href="#studio">Studio</a><a href="#signs">Signs</a><a href="#how">How it works</a></div><div><small>Make</small><a href="#teach">Teach a sign</a><a href="#languages">Languages</a><a href="#studio" data-open-tab="manage">Add a language</a></div></div>
+      </div>
+      <div class="footer-row"><span>SayLess</span><span>Webcam video stays on your device</span><a href="#top">Back to top</a></div>
+    </footer>
+  </div>
+
+  <dialog id="language-dialog" aria-labelledby="language-dialog-title">
+    <form id="language-form" method="dialog">
+      <h2 id="language-dialog-title">Add a language</h2>
+      <div class="form-grid">
+        <label class="field"><span>Code</span><input name="code" required maxlength="12" placeholder="LIBRAS"></label>
+        <label class="field"><span>Name</span><input name="name" required maxlength="60" placeholder="Brazilian Sign Language"></label>
+        <label class="field"><span>Region</span><input name="region" maxlength="60" placeholder="Brazil"></label>
+        <label class="field"><span>Voice locale</span><input name="locale" required placeholder="pt-BR" list="locale-list"></label>
+        <label class="field"><span>Handedness</span><select name="handedness"></select></label>
+        <label class="field"><span>Built-in handshapes</span><select name="staticSet"></select></label>
+        <label class="field wide"><span>Signs, separated by commas</span><textarea name="words" rows="3" placeholder="OLÁ, OBRIGADO, SIM, NÃO"></textarea></label>
+      </div>
+      <datalist id="locale-list"></datalist>
+      <p class="form-error" id="language-error" role="alert"></p>
+      <div class="row"><button class="button solid" type="submit">Add language</button><button class="button" type="button" data-close>Cancel</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="confirm-dialog" aria-labelledby="confirm-text">
+    <form method="dialog">
+      <p id="confirm-text"></p>
+      <div class="row"><button class="button danger" value="yes" id="confirm-yes">Delete</button><button class="button" value="no">Keep</button></div>
+    </form>
+  </dialog>
+</body>
+</html>
