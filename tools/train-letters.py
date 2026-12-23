@@ -14,9 +14,9 @@ hand, or null when the source does not say.
 
 "frames" is a list of [milliseconds, points]. The shipped file used:
   held     ASL Now! (MIT), American Sign Language Letters by David Lee (public
-           domain), ASL Alphabet Test by Dan Rasband (CC0), 708 photos of
-           "American Sign Language dataset for semantic communications" (CC BY 4.0,
-           "semcom") and hand-model.js poses
+           domain), ASL Alphabet Test by Dan Rasband (CC0), ASL-HG (CC BY 4.0,
+           50 photos of each letter by each of ten people, the last two as
+           "aslhg-9-10") and hand-model.js poses
   spelled  FSboard by Google (CC BY 4.0), phrases that are mostly letters
   drawn    SigNN Video Data (CC0) and PopSign ASL v2.1 (CC BY 4.0)
 Groups whose number modulo 4 is 3 are kept out of the motion training to measure it.
@@ -45,7 +45,7 @@ STEPS = 16
 MAX_GAP_MS = 350
 
 # How much each source counts. Spelling by Deaf signers weighs most.
-WEIGHTS = {"spelled": 2.5, "dan": 0.7, "semcom": 0.7, "poses": 0.25, "none": 0.05}
+WEIGHTS = {"spelled": 2.5, "dan": 0.7, "aslhg-9-10": 0.25, "poses": 0.25, "none": 0.05}
 
 
 def lines(path):
@@ -158,26 +158,8 @@ def fit(points, labels, weights, epochs, classes=27, hidden=(320, 128)):
     return model
 
 
-def open_hooks(points, labels, random):
-    """Adds copies of X with the index finger partly opened, as many people sign it."""
-    hooks = points[labels == LETTERS.index("X")]
-    if not len(hooks):
-        return points, labels
-    opened = hooks.copy()
-    amount = random.uniform(0.2, 0.5, (len(hooks), 1))
-    along = hooks[:, 6] - hooks[:, 5]
-    along /= np.linalg.norm(along, axis=1, keepdims=True) + 1e-6
-    for k in (7, 8):
-        bone = hooks[:, k] - hooks[:, k - 1]
-        length = np.linalg.norm(bone, axis=1, keepdims=True)
-        bone = bone * (1 - amount) + along * length * amount
-        opened[:, k] = opened[:, k - 1] + bone * length / (np.linalg.norm(bone, axis=1, keepdims=True) + 1e-6)
-    return np.concatenate([points, opened.astype(points.dtype)]), np.r_[labels, np.full(len(hooks), LETTERS.index("X"))]
-
-
-def balance(groups, random):
+def balance(groups):
     """Joins (points, labels, weight) groups, evening out sources and rare letters."""
-    groups = [(*open_hooks(points, labels, random), weight) for points, labels, weight in groups]
     weights = []
     for _, labels, weight in groups:
         w = 1 / np.sqrt(np.bincount(labels, minlength=27)[labels])
@@ -431,13 +413,13 @@ def main():
     phrases = read_spelled(options.inputs[1])
     phrases = [phrases[i] for i in random.permutation(len(phrases))]
     groups = list(held.values())
-    model = fit(*balance(groups, random), epochs=30)
+    model = fit(*balance(groups), epochs=30)
     with ProcessPoolExecutor() as pool:
         # Each round finds the letters in more phrases with a better network.
         for count, keep, cap, gaps, epochs in ((3000, 0.6, 1500, 0, 10), (4000, 0.75, 2500, 0, 12), (len(phrases), 0.85, 4000, 6000, 26)):
             part = phrases[:count]
             locate(model, part, pool)
-            model = fit(*balance([*groups, harvest(part, keep, cap, gaps, random)], random), epochs=epochs)
+            model = fit(*balance([*groups, harvest(part, keep, cap, gaps, random)]), epochs=epochs)
             print(f"Aligned {len(part)} phrases")
         locate(model, phrases, pool)
         found = [w for rows in pool.map(windows, drawn_jobs(options.inputs[2], model, phrases), chunksize=64) for w in rows]
