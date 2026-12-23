@@ -13,6 +13,7 @@ import { drawSkeleton, fitCanvas, SIDE_COLORS } from "./overlay.js";
 import { classifyStatic, PoseKNN } from "./static-classifier.js";
 import { HandTracker } from "./vision.js";
 import { handPlaces } from "./word-input.js";
+import "./studio-window.js";
 
 const $ = (id) => document.getElementById(id);
 const make = (tag, props = {}, ...children) => {
@@ -57,6 +58,7 @@ const keyOf = (item, unit = state.unit) => `${state.pack.code}/${unit.id}/${item
 const languageButtons = packs.map((pack) => {
   const button = make("button", { type: "button", onclick: () => { location.hash = pack.code; } },
     make("strong", { textContent: pack.code === "AUSLAN" ? "Auslan" : pack.code }), make("span", { textContent: pack.name }));
+  button.style.setProperty("--i", $("languages").children.length);
   $("languages").append(button);
   return [pack, button];
 });
@@ -66,6 +68,7 @@ function openLanguage(code) {
   if (pack === state.pack) return;
   state.pack = pack;
   saved.code = pack.code;
+  for (const a of document.querySelectorAll("[data-studio]")) a.setAttribute("href", `studio.html#pack=${pack.code}`);
   save();
   for (const [p, button] of languageButtons) button.setAttribute("aria-pressed", p === pack);
   $("units").replaceChildren(...lesson().units.map((unit) => make("button", { type: "button", textContent: unit.title, onclick: () => openUnit(unit) })));
