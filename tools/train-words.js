@@ -254,7 +254,7 @@ async function fit(clips, labels) {
   }
   const counts = labels.map((l) => items.filter((i) => i.label === l).length);
   console.log("windows", Object.fromEntries(labels.map((l, i) => [l, counts[i]])));
-  const model = buildModel(tf, WIDTH, labels.length, UNITS);
+  const model = buildModel(tf, WIDTH, labels.length, { units: UNITS });
   if (process.env.START_FROM) {
     // A small language starts from a larger one's sense of hand movement.
     const from = JSON.parse(readFileSync(process.env.START_FROM, "utf8")).weights;

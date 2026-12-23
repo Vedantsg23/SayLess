@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SayLess Studio: read signs from your webcam</title>
+  <meta name="description" content="Sign to your webcam and see it as text, hear it aloud, and teach the app new signs.">
+  <meta name="theme-color" content="#0f172a">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@400;500;600&family=Instrument+Sans:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="studio.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body class="studio">
+  <header class="studio-bar">
+    <a class="studio-brand" href="index.html" aria-label="SayLess, main page">SayLess</a>
+    <h1 class="sr">Studio</h1>
+    <div class="language-bar">
+      <label class="sr" for="language">Active sign language</label>
+      <select id="language" class="language-select"></select>
+      <span class="badge" id="handedness">1-Hand</span>
+      <span class="badge" id="model-status" data-state="untrained">Needs training</span>
+    </div>
+    <button class="button small" id="fullscreen" type="button" aria-pressed="false" hidden>Full screen</button>
+  </header>
+
+  <main>
+  <div class="studio-grid">
+    <div class="camera-column">
+      <div class="viewport" id="viewport" data-source="none">
+        <video id="video" playsinline muted></video>
+        <canvas id="overlay" aria-hidden="true"></canvas>
+        <span class="corners" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <div class="hud top">
+          <span id="fps">0 FPS</span>
+          <span id="hand-count">0 Hands</span>
+          <span id="engine">Idle</span>
+        </div>
+        <div class="reading" id="reading" data-kind="static">
+          <svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="28"></circle><circle id="hold-ring" cx="32" cy="32" r="28" pathLength="100"></circle></svg>
+          <div><strong id="reading-label">No sign yet</strong><span id="reading-detail">Show a hand to the camera</span></div>
+        </div>
+        <div class="countdown" id="countdown" hidden></div>
+        <div class="start" id="start">
+          <h3 id="start-title">Point your webcam at your hands</h3>
+          <p id="start-text">Tracking runs on this device. Video is never uploaded or saved.</p>
+          <div class="row">
+            <button class="button solid" id="start-camera" type="button">Start webcam</button>
+            <button class="button" id="start-sim" type="button">Use a simulated hand</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="gauges">
+        <div class="gauge">
+          <div class="gauge-label"><span>Sliding window</span><output id="window-count">0/30 frames</output></div>
+          <div class="cells" id="window-cells" aria-hidden="true"></div>
+        </div>
+        <div class="gauge">
+          <div class="gauge-label"><span>Motion energy</span><output id="motion-state">Still</output></div>
+          <div class="bar motion"><i id="motion-bar"></i><b id="motion-mark"></b></div>
+        </div>
+      </div>
+
+      <div class="camera-controls">
+        <fieldset class="segmented" id="mode">
+          <legend class="sr">Recognition mode</legend>
+          <label><input type="radio" name="mode" value="static"><span>Static</span></label>
+          <label><input type="radio" name="mode" value="dynamic"><span>Dynamic LSTM</span></label>
+          <label><input type="radio" name="mode" value="auto" checked><span>Auto Hybrid</span></label>
+        </fieldset>
+        <label class="switch"><input type="checkbox" id="non-manual"><span>Read face and posture</span></label>
+        <label class="field inline" id="movement-field" hidden><span>Simulated movement</span><select id="movement"></select></label>
+        <button class="button small" id="stop" type="button" hidden>Stop</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="tabs" role="tablist" aria-label="Studio panels">
+        <button role="tab" id="tab-live" aria-controls="panel-live" aria-selected="true">Live Recognition</button>
+        <button role="tab" id="tab-train" aria-controls="panel-train" aria-selected="false" tabindex="-1">Train Language Pack</button>
+        <button role="tab" id="tab-manage" aria-controls="panel-manage" aria-selected="false" tabindex="-1">Manage Languages</button>
+      </div>
+
+      <div class="tab-panel" role="tabpanel" id="panel-live" aria-labelledby="tab-live">
+        <h3>Top matches</h3>
+        <ol class="matches" id="matches"></ol>
+
+        <h3>Your sentence</h3>
+        <div class="tokens" id="tokens" aria-label="Recognized signs"></div>
+        <p class="sentence" id="polished-output" aria-live="polite"></p>
+        <div class="row tight">
+          <button class="button small" id="add-space" type="button">Space</button>
+          <button class="button small" id="backspace" type="button">Backspace</button>
+          <button class="button small" id="clear" type="button">Clear All</button>
+          <button class="button small" id="copy" type="button">Copy Text</button>
+        </div>
+        <div class="row tight">
+          <button class="button solid grow" id="speak" type="button">Speak</button>
+          <button class="button grow" id="rewrite" type="button" title="Needs a sentence server, set under Manage Languages">Rewrite as a sentence</button>
+        </div>
+
+        <div class="settings">
+          <label class="field"><span>Voice</span><select id="locale"></select></label>
+          <label class="field"><span>Facial cue</span>
+            <select id="cue">
+              <option value="auto">Automatic</option>
+              <option value="neutral">Neutral</option>
+              <option value="question">Question</option>
+              <option value="negation">Negation</option>
+            </select>
+          </label>
+          <label class="field wide"><span>Confidence needed <output id="threshold-value">80%</output></span>
+            <input type="range" id="threshold" min="50" max="99" value="80">
+          </label>
+        </div>
+      </div>
+
+      <div class="tab-panel" role="tabpanel" id="panel-train" aria-labelledby="tab-train" hidden>
+        <h3>1. Pick a sign</h3>
+        <div class="labels" id="labels" role="radiogroup" aria-label="Sign to record"></div>
+        <form class="inline-form" id="add-label">
+          <label class="sr" for="new-label">New sign</label>
+          <input id="new-label" maxlength="40" placeholder="Add a sign, such as COFFEE" autocomplete="off">
+          <button class="button small" type="submit">Add</button>
+        </form>
+
+        <h3>2. Record it</h3>
+        <p class="hint">A clip is 30 frames, about one second. Aim for 10 to 15 clips per sign, from slightly different angles and distances.</p>
+        <div class="row tight">
+          <label class="field inline"><span>Clips</span><select id="reps"><option>1</option><option selected>5</option><option>10</option></select></label>
+          <button class="button solid" id="record" type="button">Record motion</button>
+          <button class="button" id="capture" type="button">Capture held pose</button>
+        </div>
+        <button class="link" id="delete-samples" type="button">Delete recordings for this sign</button>
+
+        <h3>3. Train</h3>
+        <div class="row tight">
+          <label class="field inline"><span>Epochs</span><input id="epochs" type="number" min="5" max="150" value="35"></label>
+          <button class="button violet" id="train" type="button">Train LSTM Model</button>
+        </div>
+        <div class="bar" role="progressbar" aria-label="Training progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="train-progress"><i></i></div>
+        <p class="metrics" id="train-metrics">Held poses work as soon as you capture them. Motion signs marked ready to use need no training. The rest do.</p>
+      </div>
+
+      <div class="tab-panel" role="tabpanel" id="panel-manage" aria-labelledby="tab-manage" hidden>
+        <h3>Language packs</h3>
+        <ul class="packs" id="packs"></ul>
+        <div class="row tight">
+          <button class="button solid" id="add-language" type="button">+ Add Language</button>
+          <button class="button" id="import" type="button">Import JSON</button>
+          <button class="button" id="export" type="button">Export JSON</button>
+          <input type="file" id="import-file" accept="application/json,.json" hidden>
+        </div>
+        <button class="link" id="reset-pack" type="button">Delete all recordings in this pack</button>
+
+        <h3>Sentence server</h3>
+        <p class="hint">Optional. It turns gloss like ME STORE GO YESTERDAY into full sentences. Only the recognized words are sent.</p>
+        <form class="inline-form" id="endpoint-form">
+          <label class="sr" for="endpoint">Server address</label>
+          <input id="endpoint" type="url" placeholder="http://localhost:3001/api/translate-gloss">
+          <button class="button small" type="submit">Save</button>
+        </form>
+        <p class="hint" id="endpoint-status">Not connected. Sentences use the built-in rules.</p>
+      </div>
+      <p class="status" id="status" role="status"></p>
+    </div>
+  </div>
+  </main>
+
+  <dialog id="language-dialog" aria-labelledby="language-dialog-title">
+    <form id="language-form" method="dialog">
+      <h2 id="language-dialog-title">Add a language</h2>
+      <div class="form-grid">
+        <label class="field"><span>Code</span><input name="code" required maxlength="12" placeholder="LIBRAS"></label>
+        <label class="field"><span>Name</span><input name="name" required maxlength="60" placeholder="Brazilian Sign Language"></label>
+        <label class="field"><span>Region</span><input name="region" maxlength="60" placeholder="Brazil"></label>
+        <label class="field"><span>Voice locale</span><input name="locale" required placeholder="pt-BR" list="locale-list"></label>
+        <label class="field"><span>Handedness</span><select name="handedness"></select></label>
+        <label class="field"><span>Built-in handshapes</span><select name="staticSet"></select></label>
+        <label class="field wide"><span>Signs, separated by commas</span><textarea name="words" rows="3" placeholder="OLÁ, OBRIGADO, SIM, NÃO"></textarea></label>
+      </div>
+      <datalist id="locale-list"></datalist>
+      <p class="form-error" id="language-error" role="alert"></p>
+      <div class="row"><button class="button solid" type="submit">Add language</button><button class="button" type="button" data-close>Cancel</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="confirm-dialog" aria-labelledby="confirm-text">
+    <form method="dialog">
+      <p id="confirm-text"></p>
+      <div class="row"><button class="button danger" value="yes" id="confirm-yes">Delete</button><button class="button" value="no">Keep</button></div>
+    </form>
+  </dialog>
+</body>
+</html>
