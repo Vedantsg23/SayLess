@@ -148,15 +148,21 @@ All 26 letters are read as soon as the webcam starts. Hold 24 of them still for 
 
 | Read as | Letters | On people the network never saw |
 | --- | --- | --- |
-| Dependable | A B C F H I K L N O T V W Y | 81% to 100% added correctly |
-| Often needs a second try | D E G P Q S | 53% to 70% |
-| Weak | M R U X | 42% to 59% |
+| Dependable | A B C F H I K L N O T V W Y | 80% to 100% added correctly |
+| Often needs a second try | D E M P Q R S U X | 58% to 76% |
+| Weak | G | 43% |
 | Drawn | J Z | 157 of 157 film clips, each read once |
 
-The still letters were measured on 1,874 hands from users of [ASL Now!](https://asl-now.vercel.app), with that source left out of the training. Overall 78% were added correctly at the default 80% threshold, 6% were added as a wrong letter, and the rest were not added. The version in the app has also learned from those hands. In a second test, on photos by one person taken at unusual angles, 74% were right and 2% wrong, and M, N, P, Q and T were mostly missed.
+The still letters were measured on three sets of hands. Each set was left out of the training for its own test, and the version in the app has since learned from all of them. "Right" means added correctly at the default 80% threshold. Letters that are neither right nor wrong were not added.
 
-- **Look-alikes:** M and T, X and D, and R and U are the usual mix-ups. Face your palm to the camera, and for M, N and T let the thumb show between the fingers.
-- **J and Z** were tested on SigNN films kept out of the training. Quick fingerspelling by fluent signers is often too fast for them. Of 383 clips of ordinary words, 9 wrongly added a J or Z.
+| Hands | Right | Wrong letter | Weakest |
+| --- | --- | --- | --- |
+| 1,874 from users of [ASL Now!](https://asl-now.vercel.app), who are often learners. The table above uses these. | 81% | 5% | G X M E |
+| 2,400 photos of two people from ASL-HG, with clear handshapes | 97% | 1% | N |
+| 691 photos of one person at unusual angles | 81% | 2% | N T M X |
+
+- **Look-alikes:** M and T, X and D, and R and U are the usual mix-ups. Face your palm to the camera. For M cover the thumb with three fingers, for X bend the index finger into a clear hook, and for R cross the fingers fully.
+- **J and Z** were tested on SigNN films kept out of the training. Quick fingerspelling by fluent signers is often too fast for them. Of 383 clips of ordinary words, 8 wrongly added a J or Z.
 - **A letter that keeps failing** can be taught: choose it under **Train Language Pack** and press **Capture held pose**. Your own poses win.
 
 To rebuild the networks, see `tools/train-letters.py`.
@@ -353,6 +359,7 @@ The ready-made words were trained on hand positions taken from two datasets, bot
 The ASL alphabet was trained on hand positions from these sources. No pictures or video are included.
 
 - [FSboard](https://www.kaggle.com/datasets/googleai/fsboard) by Google, fingerspelling by Deaf signers, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Letters were located in the phrases automatically.
+- [ASL-HG](https://doi.org/10.17632/j4y5w2c8w9.1) by Md. Famidul Islam Pranto, Md. Rifatul Islam, Md. Ali Akbor, Nabonita Ghosh, Md. Rahatun Alam, Sudipto Chaki and Md Masudul Islam, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), in the [copy sorted by person](https://huggingface.co/datasets/juanjodurillo/asl-hg). Hand positions were taken from 12,925 of its photos.
 - [ASL Now!](https://huggingface.co/datasets/sid220/asl-now-fingerspelling), MIT.
 - [American Sign Language Letters](https://universe.roboflow.com/david-lee-d0rhs/american-sign-language-letters) by David Lee, public domain, and [ASL Alphabet Test](https://www.kaggle.com/datasets/danrasband/asl-alphabet-test) by Dan Rasband, CC0.
 - [SigNN Video Data](https://www.kaggle.com/datasets/signnteam/asl-sign-language-alphabet-videos-j-z) for J and Z, CC0, with PopSign ASL as examples of other movements.
