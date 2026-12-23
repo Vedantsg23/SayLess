@@ -8,6 +8,7 @@ import { scoreShapes } from "./static-classifier.js";
 import { normalizeHand } from "./features.js";
 import { drawSkeleton, drawSolidHand, fitCanvas } from "./overlay.js";
 import { BUILT_IN_PACKS } from "./language-packs.js";
+import { BUILT_IN_WORDS } from "./lstm-model.js";
 
 const $ = (id) => document.getElementById(id);
 const all = (selector, root = document) => [...root.querySelectorAll(selector)];
@@ -497,7 +498,7 @@ const cards = BUILT_IN_PACKS.map((pack) => {
     $("studio").scrollIntoView();
   });
   const meta = element("div", "pack-meta", element("b", "", pack.code), `${pack.handedness}, ${pack.locales.join(", ")}`);
-  const body = element("div", "", element("h3", "", pack.name), element("p", "", `${pack.region}. Starts with ${pack.words.slice(0, 5).join(", ")} ready to record.`), element("footer", "", use, meta));
+  const body = element("div", "", element("h3", "", pack.name), element("p", "", `${pack.region}. ${BUILT_IN_WORDS[pack.code] ? `Reads ${BUILT_IN_WORDS[pack.code].join(", ")} from the start.` : `Starts with ${pack.words.slice(0, 5).join(", ")} ready to record.`}`), element("footer", "", use, meta));
   const card = element("article", "pack-card", image, body);
   $("deck").append(card);
   return card;

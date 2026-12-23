@@ -9,6 +9,7 @@ SayLess reads sign language through your webcam and turns it into text and speec
 ## What it does
 
 - **Letters from the first minute.** Held handshapes and fingerspelling are read as soon as the webcam opens.
+- **A few words ready to go.** ASL reads HELLO, HELP, NO, PLEASE, THANK YOU and YES, and ISL reads HELLO and THANK YOU, with no recording.
 - **Words you teach it.** Record a moving sign a few times, train, and a small LSTM learns it on your device.
 - **Eight language packs.** ASL, ISL, BSL, Auslan, JSL, LSF, DGS and CSL, each with its own signs, recordings and model.
 - **Sentences, not word lists.** `ME STORE GO YESTERDAY` becomes "I went to the store yesterday."
@@ -20,7 +21,7 @@ SayLess reads sign language through your webcam and turns it into text and speec
 <sub>Recorded with the built-in simulated hand, which goes through the same recognition as a webcam.</sub>
 
 > [!IMPORTANT]
-> The packs contain **no pre-trained words**. Letters and handshapes work straight away, but words such as HELLO need your own recordings first. The built-in shapes cover part of each alphabet, and they are simple rules, not a certified interpreter. Please don't rely on SayLess for medical, legal or emergency communication.
+> Only the [ready-made words](#ready-made-words) below work without recordings, and they miss some signs and sometimes react to signs they do not know. Every other moving sign needs your own recordings first. The built-in shapes cover part of each alphabet, and they are simple rules, not a certified interpreter. Please don't rely on SayLess for medical, legal or emergency communication.
 
 ## How it works
 
@@ -70,6 +71,30 @@ An exported pack contains hand positions, not video. If face and posture trackin
 
 Tips: face the light, keep your shoulders in view, and add clips from more people if others will use the pack.
 
+## Ready-made words
+
+| Pack | Word | Recognized | Tested on |
+| --- | --- | --- | --- |
+| ASL | PLEASE | 100% | 60 clips |
+| ASL | YES | 88% | 60 clips |
+| ASL | NO | 83% | 60 clips |
+| ASL | HELLO | 73% | 60 clips |
+| ASL | THANK YOU | 72% | 60 clips |
+| ASL | HELP | 71% | 48 clips |
+| ISL | THANK YOU | 86% | 21 clips |
+| ISL | HELLO | 71% | 21 clips |
+
+These are clips played through the app's own features, network and decoder at the default 80% threshold, from people the network was not trained on. None of these words was read as another. Most ASL misses are phone clips where the hand is in view for too short a time.
+
+- **ASL** comes from ten test signers. Of 240 clips of other signs, 9% wrongly added a word. GOOD, for example, can be read as THANK YOU.
+- **ISL is an early version.** Its source has 21 clips a word from only about six people, and signs differ between regions of India. Signers were told apart by recording order, because the source does not name them. The words were mostly missed for one group of clips. About 4% of other signs wrongly added a word.
+
+Your own recordings are used alongside these words, and win when a sign matches both. To improve a ready-made word, record it under **Train Language Pack** and train.
+
+Words left out: GOOD MORNING in ISL was often confused with GOOD AFTERNOON. No recordings with a suitable licence were found for SORRY in ASL, or for WATER, HELP, YES and NO in ISL. I LOVE YOU and NAMASTE work as held poses.
+
+To rebuild the networks, see `tools/extract-hands.py` and `tools/train-words.js`.
+
 ## Deploy to Vercel
 
 The repository is ready to import at [vercel.com/new](https://vercel.com/new) with no settings to change. The page is served as static files, and `api/index.js` runs the sentence service. For natural sentences, add `GOOGLE_API_KEY` under the project's environment variables and redeploy.
@@ -81,6 +106,7 @@ The repository is ready to import at [vercel.com/new](https://vercel.com/new) wi
 | `index.html`, `style.css`, `landing.js`, `signer.js` | The page, its scroll scenes and the 3D signer |
 | `app.js`, `vision.js`, `overlay.js` | The studio, webcam tracking and drawing |
 | `features.js`, `static-classifier.js`, `lstm-model.js`, `decoder.js` | From hand points to signs |
+| `assets/models/` | The ready-made words |
 | `language-packs.js`, `storage.js` | The eight packs, saving, import and export |
 | `gloss-translator.js` | From signs to a sentence |
 | `backend/`, `api/` | The sentence service, locally and on Vercel |
@@ -109,4 +135,9 @@ Corrections from Deaf signers and native users of any sign language are especial
 
 Hand tracking by [MediaPipe](https://ai.google.dev/edge/mediapipe), training by [TensorFlow.js](https://www.tensorflow.org/js), 3D by [three.js](https://threejs.org). The page's layout and motion take inspiration from Hyperiux's Emma Parker template, with its own code, artwork and copy.
 
-[MIT](LICENSE)
+The ready-made words were trained on hand positions taken from two datasets, both licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). No video from either is included.
+
+- **ASL:** [PopSign ASL v2.1](https://signdata.cc.gatech.edu), by Thad Starner, Rohit Sridhar, Matthew So, Gururaj Deshpande and colleagues at the Georgia Institute of Technology and the Deaf Professional Arts Network.
+- **ISL:** [INCLUDE](https://zenodo.org/records/4010759), by Sridhar et al., AI4Bharat, ACM Multimedia 2020. This network also started from the ASL one.
+
+The code is under the [MIT](LICENSE) license.
