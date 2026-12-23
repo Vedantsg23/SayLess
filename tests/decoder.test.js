@@ -71,3 +71,17 @@ test("the motion gate opens on movement and settles after it ends", () => {
   for (let t = 1043; t < 2200; t += 33) g.push(0, t);
   assert.equal(g.moving, false);
 });
+
+test("a hold survives shaky confidence but never starts from it", () => {
+  const shaky = (first) => {
+    const hold = new HoldDecoder();
+    const commits = [];
+    for (let i = 0; i < 40; i++) {
+      const { commit } = hold.push({ label: "D", confidence: i ? 0.6 : first }, 0.8, i * 33);
+      if (commit) commits.push(commit);
+    }
+    return commits;
+  };
+  assert.deepEqual(shaky(0.9), ["D"]);
+  assert.deepEqual(shaky(0.7), []);
+});

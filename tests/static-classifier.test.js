@@ -14,7 +14,7 @@ test("every built-in shape is read on either hand, turned or tilted", () => {
     for (const side of ["Left", "Right"]) {
       for (const place of [{}, { yaw: 0.35 }, { yaw: -0.35 }, { pitch: 0.3 }, { size: 0.08 }, { roll: 12 }]) {
         const result = classifyRules(only(handOf(shape, { ...place, side })), pack("ASL"));
-        assert.equal(result?.label, shape, `${side} ${shape} ${JSON.stringify(place)}`);
+        assert.equal(result?.label, shape === "FIST" ? "S" : shape, `${side} ${shape} ${JSON.stringify(place)}`);
         assert.ok(result.confidence >= 0.8, `${shape} ${result.confidence}`);
       }
     }
