@@ -38,7 +38,7 @@ export const BUILT_IN_PACKS = [
   {
     code: "ISL", flag: "🇮🇳", name: "Indian Sign Language", region: "India",
     handedness: "2-Hand", locales: ["en-IN", "hi-IN"],
-    staticSigns: { ...TWO_HANDED, "2H:NAMASTE": "NAMASTE" }, twoHandedSigns: true,
+    staticSigns: { ...TWO_HANDED, "2H:NAMASTE": "NAMASTE", "OPEN PALM": "5" }, twoHandedSigns: true,
     words: ["NAMASTE", "HELLO", "THANK YOU", "WATER", "HELP", "YES", "NO", "GOOD MORNING"]
   },
   {
@@ -57,7 +57,7 @@ export const BUILT_IN_PACKS = [
     code: "JSL", flag: "🇯🇵", name: "Japanese Sign Language", region: "Japan",
     handedness: "1-Hand", locales: ["ja-JP"],
     // Handshapes the Japanese syllabary shares with the Latin manual alphabet.
-    staticSigns: { A: "あ", I: "い", O: "お", B: "け", Y: "や", L: "れ", W: "わ", ...GESTURES_ONLY },
+    staticSigns: { A: "あ", I: "い", O: "お", B: "け", Y: "や", L: "れ", W: "わ", ...GESTURES_ONLY, "THUMBS UP": "た" },
     twoHandedSigns: false,
     words: ["こんにちは", "ありがとう", "はい", "いいえ", "助けて"]
   },

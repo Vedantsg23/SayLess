@@ -1,8 +1,8 @@
 // word-input.js
-// What the ready-made ASL network sees: the signing hand, and where it is next
-// to the face.
+// What the ready-made networks see: the signing hand, and where it is next to the
+// face. The Indian one also sees the other hand.
 //
-// Its recordings show one hand, because the signers held a phone in the other.
+// The ASL recordings show one hand, because the signers held a phone in the other.
 // Following the hand that moves most lets a signer use the left hand, the right
 // hand or both. A left hand is flipped, so the network only learns one side.
 
@@ -57,10 +57,27 @@ export function signingCoverage(frames) {
 /** Network input for 30 frame vectors. `places` holds handPlaces() for each. */
 export function wordInput(frames, places, side = signingSide(frames)) {
   const out = new Float32Array(WINDOW_FRAMES * WORD_VALUES);
+  describe(out, frames, places, side, side === 0 ? -1 : 1, WORD_VALUES, 0);
+  return out;
+}
+
+/**
+ * The same for languages in which many words need both hands: the signing hand
+ * first, then the other one, flipped the same way.
+ */
+export function twoHandInput(frames, places, side = signingSide(frames)) {
+  const out = new Float32Array(WINDOW_FRAMES * WORD_VALUES * 2);
   const flip = side === 0 ? -1 : 1;
+  describe(out, frames, places, side, flip, WORD_VALUES * 2, 0);
+  describe(out, frames, places, 1 - side, flip, WORD_VALUES * 2, WORD_VALUES);
+  return out;
+}
+
+/** Writes what one hand does into rows of `width` values, from column `start`. */
+function describe(out, frames, places, side, flip, width, start) {
   frames.forEach((frame, i) => {
     if (!hasHand(frame, 0, side)) return;
-    const row = i * WORD_VALUES;
+    const row = i * width + start;
     const shape = side * HAND_VALUES;
     const speed = POSITION_VALUES + shape;
     for (let k = 0; k < HAND_VALUES; k++) {
@@ -77,5 +94,4 @@ export function wordInput(frames, places, side = signingSide(frames)) {
     out[at + 2] = place[side * PLACE_VALUES + 2];
     out[row + WORD_VALUES - 1] = 1;
   });
-  return out;
 }

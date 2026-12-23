@@ -4,7 +4,7 @@
 
 import { FRAME_VALUES, MANUAL_VALUES, POSITION_VALUES, WINDOW_FRAMES, motionEnergy } from "./features.js";
 import { fromBase64 } from "./storage.js";
-import { signingCoverage, WORD_COVERAGE, WORD_VALUES, wordInput } from "./word-input.js";
+import { signingCoverage, twoHandInput, WORD_COVERAGE, WORD_VALUES, wordInput } from "./word-input.js";
 
 const TFJS_URL = "https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js";
 
@@ -52,7 +52,10 @@ export const BUILT_IN_WORDS = {
 };
 
 export const modelUrl = (code) => `indexeddb://sign-lstm-${code}`;
-export const inputSize = ({ nonManual, oneHand }) => (oneHand ? WORD_VALUES : nonManual ? FRAME_VALUES : MANUAL_VALUES);
+/** `input` is "one-hand" or "two-hand" for ready-made words, see word-input.js. The user's own models have none. */
+export const inputSize = ({ nonManual, input }) =>
+  (input === "one-hand" ? WORD_VALUES : input === "two-hand" ? WORD_VALUES * 2 : nonManual ? FRAME_VALUES : MANUAL_VALUES);
+const WORD_INPUTS = { "one-hand": wordInput, "two-hand": twoHandInput };
 
 /** `blank` skips the random starting weights, which take seconds to make and are wasted when stored ones follow. */
 export function buildModel(tf, numFeatures, numClasses, { units: [first, second] = [64, 32], blank = false } = {}) {
@@ -269,7 +272,7 @@ export class SignModels {
     if (this.builtIn.has(code)) return true;
     const weights = file.weights.map((w) => ({ shape: w.shape, values: fromBase64(w.data) }));
     const meta = {
-      labels: file.labels, nonManual: false, oneHand: file.input === "one-hand", units: file.units, gain: file.gain,
+      labels: file.labels, nonManual: false, input: file.input, units: file.units, gain: file.gain,
       network: file.network, filters: file.filters, others: file.others
     };
     const model = modelFromWeights(tf, meta, weights);
@@ -286,7 +289,7 @@ export class SignModels {
 
   /** True when a hand was in view for long enough to be read. */
   seesEnough(code, window) {
-    if (this.builtIn.get(code)?.meta.oneHand && !this.loaded.has(code)) return signingCoverage(window.frames) >= WORD_COVERAGE;
+    if (this.builtIn.get(code)?.meta.input && !this.loaded.has(code)) return signingCoverage(window.frames) >= WORD_COVERAGE;
     return window.coverage >= 0.5;
   }
 
@@ -378,7 +381,7 @@ export class SignModels {
     const outputs = entries.map((entry) => entry && tf.tidy(() => {
       const { model, meta } = entry;
       const numFeatures = inputSize(meta);
-      const input = meta.oneHand ? wordInput(window.frames, window.places) : selectFeatures(flat, numFeatures);
+      const input = meta.input ? WORD_INPUTS[meta.input](window.frames, window.places) : selectFeatures(flat, numFeatures);
       return model.predict(tf.tensor3d(input, [1, WINDOW_FRAMES, numFeatures]));
     }));
     try {

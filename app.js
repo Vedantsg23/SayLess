@@ -314,7 +314,7 @@ function onTick(vector, frame, place = null) {
 }
 
 function readStatic(vector, frame) {
-  const reading = classifyStatic(frame.hands, vector.subarray(0, POSITION_VALUES), state.pack, knn, state.letters);
+  const reading = classifyStatic(frame.hands, vector.subarray(0, POSITION_VALUES), state.pack, knn, state.letters, frame.time);
   const blocked = frame.time < state.staticBlockedUntil;
   const { progress, commit } = hold.push(blocked ? null : reading, settings.threshold / 100, frame.time);
   if (commit) {
