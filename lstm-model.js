@@ -170,6 +170,14 @@ function toTensors(tf, items, labels, numFeatures) {
   return [tf.tensor3d(x, [items.length, WINDOW_FRAMES, numFeatures]), tf.tensor2d(y, [items.length, labels.length])];
 }
 
+/** Raises scores to a power and makes them add up to 1 again. */
+export function sharpen(probabilities, gain = 1) {
+  if (gain === 1) return Array.from(probabilities);
+  const raised = Array.from(probabilities, (p) => p ** gain);
+  const total = raised.reduce((a, b) => a + b, 0) || 1;
+  return raised.map((p) => p / total);
+}
+
 /**
  * Joins the user's own model with the ready-made words. A word both know keeps its
  * higher score, and "nothing" needs both to agree. When the user's model sees one
@@ -227,7 +235,7 @@ export class SignModels {
     const file = await response.json();
     if (this.builtIn.has(code)) return true;
     const weights = file.weights.map((w) => ({ shape: w.shape, values: fromBase64(w.data) }));
-    const meta = { labels: file.labels, nonManual: false, oneHand: file.input === "one-hand", units: file.units };
+    const meta = { labels: file.labels, nonManual: false, oneHand: file.input === "one-hand", units: file.units, gain: file.gain };
     const model = modelFromWeights(tf, meta, weights);
     // The first run compiles the network, which would otherwise freeze the first sign.
     tf.tidy(() => { model.predict(tf.zeros([1, WINDOW_FRAMES, inputSize(meta)])); });
@@ -338,7 +346,7 @@ export class SignModels {
     }));
     try {
       const scores = await Promise.all(outputs.map((o) => o?.data()));
-      return mergeReadings(...scores.map((s, i) => s && { labels: entries[i].meta.labels, probabilities: Array.from(s) }));
+      return mergeReadings(...scores.map((s, i) => s && { labels: entries[i].meta.labels, probabilities: sharpen(s, entries[i].meta.gain) }));
     } finally {
       outputs.forEach((o) => o?.dispose());
       this.busy = false;

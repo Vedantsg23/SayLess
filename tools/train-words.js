@@ -24,7 +24,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { DynamicDecoder, MotionGate } from "../decoder.js";
 import { FRAME_VALUES, FrameResampler, HAND_VALUES, hasHand, MANUAL_VALUES, motionEnergy, POSITION_VALUES, SlidingWindow, WINDOW_FRAMES } from "../features.js";
-import { BACKGROUND, buildModel, selectFeatures } from "../lstm-model.js";
+import { BACKGROUND, buildModel, selectFeatures, sharpen } from "../lstm-model.js";
 import { fromBase64, toBase64 } from "../storage.js";
 import { assignHands } from "../vision.js";
 import { handPlaces, PLACE_VALUES, WORD_COVERAGE, WORD_VALUES, wordInput } from "../word-input.js";
@@ -36,6 +36,8 @@ const OTHER = Number(process.env.OTHER ?? 5);
 const WORD = Number(process.env.WORD ?? 4);
 const ONE_HAND = process.env.INPUT === "one-hand";
 const UNITS = (process.env.UNITS ?? "64,32").split(",").map(Number);
+// Raises scores to a power, so that a sure reading of many words can pass 80%.
+const GAINS = (process.env.GAINS ?? "1").split(",").map(Number);
 const DROP = new Set((process.env.DROP ?? "").split(",").filter(Boolean));
 const COVERAGE = ONE_HAND ? WORD_COVERAGE : 0.5;
 const WIDTH = ONE_HAND ? WORD_VALUES : MANUAL_VALUES;
@@ -43,6 +45,7 @@ const THRESHOLDS = (process.env.THRESHOLDS ?? "0.8,0.9,0.95").split(",").map(Num
 // Other signs that never appear in training, to measure false alarms fairly.
 const isUnseenSign = (label) => [...label].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % 4 === 0;
 
+let [gain] = GAINS;
 let seed = 11;
 const random = () => {
   seed = (seed + 0x6d2b79f5) | 0;
@@ -133,7 +136,7 @@ async function play(model, labels, clip, threshold, cache) {
     cache.set(key, seen);
   }
   const decoder = new DynamicDecoder({ ignore: BACKGROUND });
-  return cache.get(key).map((s) => decoder.push(s.p, labels, threshold, s.time).commit).filter(Boolean);
+  return cache.get(key).map((s) => decoder.push(sharpen(s.p, gain), labels, threshold, s.time).commit).filter(Boolean);
 }
 
 async function evaluate(model, labels, clips, name) {
@@ -155,6 +158,13 @@ async function evaluate(model, labels, clips, name) {
       for (const w of words) if (w !== clip.label) row.confusions[`${clip.label}>${w}`] = (row.confusions[`${clip.label}>${w}`] ?? 0) + 1;
     }
     report[threshold] = rows;
+    if (process.env.BRIEF) {
+      const words = Object.entries(rows).filter(([k]) => labels.includes(k)).map(([, r]) => r);
+      const sum = (list, key) => list.reduce((t, r) => t + r[key], 0);
+      const others = Object.entries(rows).filter(([k]) => !labels.includes(k)).map(([, r]) => r);
+      console.log(`${name}, gain ${gain}, threshold ${threshold}: right ${Math.round(100 * sum(words, "right") / sum(words, "clips"))}% wrong ${Math.round(100 * sum(words, "wrong") / sum(words, "clips"))}%, other signs read as a word ${Math.round(100 * sum(others, "wrong") / Math.max(1, sum(others, "clips")))}%`);
+      continue;
+    }
     const words = Object.entries(rows).filter(([k]) => labels.includes(k)).map(([, r]) => r);
     const sum = (key) => words.reduce((t, r) => t + r[key], 0);
     console.log(`\n${name}, threshold ${threshold}: all words right ${Math.round(100 * sum("right") / sum("clips"))}%, wrong ${Math.round(100 * sum("wrong") / sum("clips"))}%`);
@@ -234,6 +244,17 @@ async function evaluateBothHands(model, labels, clips) {
   }
 }
 
+/** Rows of a random small rotation in depth, side to side and in the picture. */
+function turnedView() {
+  const [a, b, c] = [0.5, 0.7, 0.4].map((range) => (random() - 0.5) * range);
+  const [sa, ca, sb, cb, sc, cc] = [Math.sin(a), Math.cos(a), Math.sin(b), Math.cos(b), Math.sin(c), Math.cos(c)];
+  return [
+    [cb * cc, sa * sb * cc - ca * sc, ca * sb * cc + sa * sc],
+    [cb * sc, sa * sb * sc + ca * cc, ca * sb * sc - sa * cc],
+    [-sb, sa * cb, ca * cb]
+  ];
+}
+
 async function fit(clips, labels) {
   const items = [];
   for (const clip of clips) {
@@ -281,6 +302,7 @@ async function fit(clips, labels) {
         const at = i * item.x.length;
         // Now and then the face is not found, and it is never measured exactly.
         const faceless = ONE_HAND && random() < 0.12;
+        const view = ONE_HAND && turnedView();
         const nudge = [(random() - 0.5) * 0.3, (random() - 0.5) * 0.3, 0];
         for (let k = 0; k < item.x.length; k++) {
           const column = k % WIDTH;
@@ -289,7 +311,12 @@ async function fit(clips, labels) {
             const known = item.x[k - column + WIDTH - 1];
             if (column === WIDTH - 2) x[at + k] = item.x[k];
             else x[at + k] = faceless || !known ? 0 : flag ? 1 : item.x[k] * scale + nudge[column - HAND_VALUES * 2];
-          } else if (item.x[k]) x[at + k] = item.x[k] * scale + (random() - 0.5) * 0.04;
+          } else if (view && item.x[k - column + WIDTH - 2]) {
+            // The same hand from a slightly different angle.
+            const axis = column % 3;
+            const row = k - axis;
+            x[at + k] = (view[axis][0] * item.x[row] + view[axis][1] * item.x[row + 1] + view[axis][2] * item.x[row + 2]) * scale + (random() - 0.5) * 0.04;
+          } else if (!ONE_HAND && item.x[k]) x[at + k] = item.x[k] * scale + (random() - 0.5) * 0.04;
         }
         y[i * labels.length + labels.indexOf(item.label)] = weight[labels.indexOf(item.label)];
       }
@@ -320,12 +347,13 @@ const part = (clip) => {
 const learning = clips.filter((c) => part(c) === "train" || (final && part(c) === "val"));
 const model = await fit(learning, labels);
 const held = clips.filter((c) => part(c) === (final ? "test" : "val"));
-if (held.length) await evaluate(model, labels, held, final ? "Test people" : "Validation people");
-if (held.length && ONE_HAND) {
+for (gain of held.length ? GAINS : []) {
+  await evaluate(model, labels, held, final ? "Test people" : "Validation people");
+  if (!ONE_HAND) continue;
   await evaluateSentences(model, labels, held);
   await evaluateBothHands(model, labels, held);
 }
 if (output && output !== "-") {
   const weights = model.getWeights().map((w) => ({ shape: w.shape, data: toBase64(w.dataSync()) }));
-  writeFileSync(output, JSON.stringify({ code, labels, ...(ONE_HAND && { input: "one-hand", units: UNITS }), weights }));
+  writeFileSync(output, JSON.stringify({ code, labels, ...(ONE_HAND && { input: "one-hand", units: UNITS, gain: GAINS[0] }), weights }));
 }
