@@ -5,7 +5,8 @@ import { DynamicDecoder, HoldDecoder, MotionGate } from "./decoder.js";
 import { FrameResampler, motionEnergy, POSITION_VALUES, SlidingWindow } from "./features.js";
 import { BUILT_IN_PACKS } from "./language-packs.js";
 import { FigurePlayer } from "./lesson-player.js";
-import { loadLetters, MOVING_LETTERS } from "./letter-model.js";
+import { LETTER_MODELS, loadLetters, MOVING_LETTERS } from "./letter-model.js";
+import { StrokeDecoder } from "./letter-motion.js";
 import { LESSONS, LICENSES, mediaUrl, sourcePage } from "./lessons.js";
 import { BACKGROUND, BUILT_IN_WORDS, SignModels } from "./lstm-model.js";
 import { drawSkeleton, fitCanvas, SIDE_COLORS } from "./overlay.js";
@@ -29,7 +30,7 @@ const STORE = "sayless-learn";
 /* ---------- State and progress ---------- */
 
 const packs = BUILT_IN_PACKS.filter((pack) => LESSONS[pack.code]);
-const state = { pack: null, unit: null, index: 0, quiz: null, camera: false, frame: null, matched: false, letters: null };
+const state = { pack: null, unit: null, index: 0, quiz: null, camera: false, frame: null, matched: false, letters: null, lettersFailed: false };
 const sign = () => state.unit.signs[state.index];
 const lesson = () => LESSONS[state.pack.code];
 
@@ -271,18 +272,21 @@ const recent = new SlidingWindow();
 const gate = new MotionGate();
 const hold = new HoldDecoder();
 const words = new DynamicDecoder({ ignore: BACKGROUND });
+const strokes = new StrokeDecoder();
 
 /** Lesson titles that the ready-made words file under a shorter name. */
 const READ_AS = { MOTHER: "MOM", FATHER: "DAD", GOODBYE: "BYE" };
 const wordFor = (item) => READ_AS[item.label] ?? item.label;
-// The trained alphabet knows every letter, but J and Z are drawn and never held.
-const readsPose = (item) => Object.values(state.pack.staticSigns).includes(item.label)
-  || Boolean(state.letters?.labels.includes(item.label) && !MOVING_LETTERS.includes(item.label));
+/** True for a letter that the language's trained alphabet knows, also before it has downloaded. */
+const inAlphabet = (item) => Object.hasOwn(LETTER_MODELS, state.pack.code) && !state.lettersFailed && /^[A-Z]$/.test(item.label);
+// J and Z are drawn in the air. Every other letter is held.
+const readsStroke = (item) => inAlphabet(item) && MOVING_LETTERS.includes(item.label);
+const readsPose = (item) => Object.values(state.pack.staticSigns).includes(item.label) || (inAlphabet(item) && !readsStroke(item));
 const readsWord = (item) => Boolean(BUILT_IN_WORDS[state.pack.code]?.includes(wordFor(item)));
 
 function resetPractice() {
   state.matched = false;
-  for (const part of [resampler, gate, hold, words]) part.reset();
+  for (const part of [resampler, gate, hold, words, strokes]) part.reset();
   recent.clear();
   $("viewport").dataset.state = "";
   $("hold").style.transform = "";
@@ -293,9 +297,10 @@ function resetPractice() {
 
 function showHint() {
   const item = sign();
-  const checks = readsPose(item) || readsWord(item);
+  const checks = readsPose(item) || readsStroke(item) || readsWord(item);
   if (!checks) setText("feedback", `SayLess cannot check ${item.label} yet. Compare yourself with the example, then mark it yourself.`);
   else if (!state.camera) setText("feedback", `Start your webcam and SayLess will tell you when it reads ${item.label}.`);
+  else if (readsStroke(item)) setText("feedback", `Draw ${item.label} in the air with your whole hand in view.`);
   else setText("feedback", readsPose(item) ? `Hold ${item.label} still in front of the camera.` : `Sign ${item.label} with the whole movement in view.`);
 }
 
@@ -355,6 +360,7 @@ async function loadWords() {
   if (!state.camera) return;
   const { code } = state.pack;
   state.letters = null;
+  state.lettersFailed = false;
   try {
     const letters = await loadLetters(code);
     if (code !== state.pack.code) return;
@@ -363,6 +369,9 @@ async function loadWords() {
   } catch (error) {
     // The easier letters are still checked by the handshape rules.
     console.error(error);
+    if (code !== state.pack.code) return;
+    state.lettersFailed = true;
+    if (!state.matched) showHint();
   }
   if (!BUILT_IN_WORDS[code]) return;
   tracker.loadFaceFinder().catch((error) => console.warn("Words are checked without the face:", error));
@@ -385,6 +394,7 @@ function watch(now) {
     const frame = tracker.detect(video, now);
     drawHands(frame);
     for (const tick of resampler.ticks(frame)) check(tick.vector, frame, handPlaces(tick));
+    checkStroke(frame);
   } catch (error) {
     console.error(error);
     stopCamera(`Tracking stopped. ${error.message}`);
@@ -399,6 +409,15 @@ function drawHands(frame) {
   for (const side of ["Left", "Right"]) {
     if (frame.hands[side]) drawSkeleton(ctx, frame.hands[side].points.map(project), SIDE_COLORS[side], Math.max(0.7, h / 620));
   }
+}
+
+/** J and Z are movements, so every camera frame counts. */
+function checkStroke(frame) {
+  const item = sign();
+  if (!state.letters || !readsStroke(item) || state.matched || state.quiz) return;
+  const found = strokes.push(frame, state.letters);
+  if (found?.label === item.label) match();
+  else if (found) setText("feedback", `That looked like ${found.label}. Try ${item.label} again.`);
 }
 
 /** Runs 30 times a second and only looks for the sign being practised. */

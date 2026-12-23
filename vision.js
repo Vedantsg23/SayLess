@@ -1,7 +1,7 @@
 // vision.js
 // MediaPipe Tasks Vision: two-hand tracking, with optional pose and face.
 
-import { nonManualVector, SIDES } from "./features.js";
+import { distance, handScale, nonManualVector, SIDES } from "./features.js";
 
 // 0.10.35 is the last release that does not send usage metrics to Google. Later
 // versions post to a logging endpoint with no switch to turn it off.
@@ -39,6 +39,51 @@ export function assignHands(result, aspect) {
   return hands;
 }
 
+/**
+ * Keeps each hand on its side. The tracker names every frame on its own and now
+ * and then calls a right hand left, which would cut a sign into pieces.
+ */
+export class HandSides {
+  constructor({ maxGapMs = 300, reach = 2 } = {}) {
+    this.maxGapMs = maxGapMs;
+    this.reach = reach;
+    this.tracks = [];
+  }
+
+  reset() {
+    this.tracks = [];
+  }
+
+  /** Takes the hands of one frame and returns them under their steady sides. */
+  push(hands, time) {
+    this.tracks = this.tracks.filter((t) => time > t.time && time - t.time <= this.maxGapMs);
+    const pairs = SIDES.filter((side) => hands[side]).flatMap((side) => this.tracks.map((track) => {
+      const points = hands[side].points;
+      const palms = distance(points[0], track.wrist) / (handScale(points) || 1);
+      return { side, track, far: palms, cost: palms + (track.side === side ? 0 : 0.5) };
+    })).filter((pair) => pair.far < this.reach).sort((a, b) => a.cost - b.cost);
+    const found = new Map();
+    for (const { side, track } of pairs) {
+      if (!found.has(side) && ![...found.values()].includes(track)) found.set(side, track);
+    }
+
+    const out = { Left: null, Right: null };
+    const seen = SIDES.filter((side) => hands[side]).sort((a, b) => found.has(b) - found.has(a));
+    for (const side of seen) {
+      const track = found.get(side) ?? { side, votes: { Left: 0, Right: 0 } };
+      if (!found.has(side)) this.tracks.push(track);
+      for (const s of SIDES) track.votes[s] = track.votes[s] * 0.9 + (s === side ? 1 : 0);
+      // Most names of the last half second decide, so a wrong first guess is put right.
+      if (track.votes[OTHER[track.side]] > track.votes[track.side] * 2) track.side = OTHER[track.side];
+      if (out[track.side]) track.side = OTHER[track.side];
+      track.wrist = hands[side].points[0];
+      track.time = time;
+      out[track.side] = { ...hands[side], side: track.side };
+    }
+    return out;
+  }
+}
+
 /** Middle and width of the largest face, in image heights like the hands. */
 export function findFace({ detections }, { videoWidth, videoHeight }) {
   const box = detections.map((d) => d.boundingBox).sort((a, b) => b.width - a.width)[0];
@@ -59,6 +104,7 @@ export class HandTracker {
     this.lastNonManual = null;
     this.frameCount = 0;
     this.lastTime = 0;
+    this.sides = new HandSides();
   }
 
   async load() {
@@ -107,7 +153,7 @@ export class HandTracker {
     this.lastTime = time;
     this.frameCount++;
     const aspect = video.videoWidth / video.videoHeight;
-    const hands = assignHands(this.hand.detectForVideo(video, time), aspect);
+    const hands = this.sides.push(assignHands(this.hand.detectForVideo(video, time), aspect), time);
 
     if (this.finder && this.frameCount % 3 === 0) this.lastFace = findFace(this.finder.detectForVideo(video, time), video);
 
