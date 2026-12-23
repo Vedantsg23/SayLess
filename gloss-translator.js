@@ -51,7 +51,7 @@ export function cleanGloss(tokens) {
 
     // Single letter or kana -> buffer to form a fingerspelled word. Chinese
     // characters are whole words, so they are left alone.
-    if (/^\p{L}$/u.test(token) && !/^\p{Script=Han}$/u.test(token)) {
+    if ((token === "SCH" || /^\p{L}$/u.test(token)) && !/^\p{Script=Han}$/u.test(token)) {
       letterBuffer += token;
       continue;
     }

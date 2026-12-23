@@ -85,8 +85,10 @@ export class StrokeDecoder {
   }
 
   /** Takes one tracked frame. Returns { label, confidence, side } when a letter was just drawn. */
-  push(frame, reader) {
-    if (frame.time < this.restUntil) return null;
+  push(frame, letters) {
+    const reader = letters.strokes ?? letters;
+    // Alphabets such as the Indian one have no letters that are drawn.
+    if (!reader.motion || frame.time < this.restUntil) return null;
     for (const side of SIDES) {
       const hand = frame.hands[side];
       if (!hand) continue;

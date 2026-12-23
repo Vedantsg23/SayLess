@@ -1,16 +1,25 @@
 // letter-model.js
-// Reads the letters of a one-handed alphabet from a single hand. Two small dense
-// networks do the work: one looks at the handshape, the other (used by
-// letter-motion.js) at a stroke. Both run here in plain JavaScript, so letters
-// work before TensorFlow.js has loaded.
+// Reads the letters of a one-handed alphabet from a single hand. The alphabets
+// that need both are in two-hand-model.js. Two small dense networks do the work:
+// one looks at the handshape, the other (used by letter-motion.js) at a stroke.
+// Both run here in plain JavaScript, so letters work before TensorFlow.js has loaded.
 
 import { distance, SIDES } from "./features.js";
 import { fromBase64 } from "./storage.js";
 
-/** Languages with a trained alphabet. The files are listed in assets/models. */
-export const LETTER_MODELS = { ASL: "assets/models/asl-letters.json" };
+/** Languages with a trained alphabet, and its file. Australia fingerspells with the British alphabet. */
+export const LETTER_MODELS = {
+  ASL: "assets/models/asl-letters.json",
+  ISL: "assets/models/isl-letters.json",
+  BSL: "assets/models/bsl-letters.json",
+  AUSLAN: "assets/models/bsl-letters.json",
+  DGS: "assets/models/dgs-letters.json",
+  LSF: "assets/models/lsf-letters.json",
+  JSL: "assets/models/jsl-letters.json",
+  CSL: "assets/models/csl-letters.json"
+};
 
-/** Letters that are drawn in the air. Holding their handshape is not enough. */
+/** Letters that are drawn in the air where an alphabet draws any. Holding their handshape is not enough. */
 export const MOVING_LETTERS = ["J", "Z"];
 /** What the shape network answers for a hand that is between letters. */
 export const NO_LETTER = "";
@@ -116,10 +125,14 @@ export function shapeFeatures(points) {
 }
 
 export class LetterReader {
-  constructor({ labels, shape, motion }) {
+  /** Without networks for strokes of its own, an alphabet can use another's: `strokes` is that reader. */
+  constructor({ labels, shape, motion }, strokes = null) {
     this.labels = labels;
     this.shape = new DenseNet(shape);
-    this.motion = new DenseNet(motion);
+    this.motion = motion ? new DenseNet(motion) : null;
+    this.strokes = strokes;
+    /** The letters of this alphabet that are drawn in the air. */
+    this.drawn = motion || strokes ? MOVING_LETTERS : [];
     this.seen = new WeakMap();
   }
 
@@ -138,7 +151,7 @@ export class LetterReader {
     const p = this.probabilities(hand);
     const best = p.indexOf(Math.max(...p));
     const label = this.labels[best];
-    if (label === NO_LETTER || MOVING_LETTERS.includes(label)) return null;
+    if (label === NO_LETTER || this.drawn.includes(label)) return null;
     return { label, shape: label, confidence: p[best], source: "letters" };
   }
 
@@ -147,7 +160,7 @@ export class LetterReader {
     return SIDES.some((side) => {
       if (!hands[side]) return false;
       const p = this.probabilities(hands[side]);
-      return MOVING_LETTERS.some((label) => p[this.labels.indexOf(label)] >= 0.6);
+      return this.drawn.some((label) => p[this.labels.indexOf(label)] >= 0.6);
     });
   }
 }
@@ -160,7 +173,13 @@ export async function loadLetters(code) {
   if (!readers.has(code)) {
     const response = await fetch(LETTER_MODELS[code]);
     if (!response.ok) throw new Error(`The ${code} alphabet could not be downloaded.`);
-    readers.set(code, new LetterReader(await response.json()));
+    const file = await response.json();
+    // Loaded only when needed, because that file uses the networks in this one.
+    const reader = file.pair
+      ? new (await import("./two-hand-model.js")).TwoHandReader(file)
+      // J and Z are drawn the same way in the languages that name another alphabet here.
+      : new LetterReader(file, file.strokes ? await loadLetters(file.strokes) : null);
+    readers.set(code, reader);
   }
   return readers.get(code);
 }
