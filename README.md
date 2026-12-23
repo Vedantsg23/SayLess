@@ -43,10 +43,11 @@ SayLess watches your hands through an ordinary webcam, turns what you sign into 
 | | |
 | --- | --- |
 | **Letters and handshapes** | The full ASL alphabet, J and Z included, and held shapes are read as soon as the webcam opens. |
-| **Ready-made words** | Six words in ASL and two in ISL work with no recording. |
+| **Ready-made words** | @N@ words in ASL and two in ISL work with no recording. |
 | **Your own signs** | Record a moving sign a few times and train a small network on it in the browser. |
-| **Two hands** | Both hands are tracked, for signs such as the British and Indian vowels. |
-| **Natural sentences** | `ME STORE GO YESTERDAY` becomes "I went to the store yesterday." Free-form rewriting needs a Gemini key. |
+| **Either hand, or both** | Sign with your left hand, your right hand or both. Two-handed letters, such as the British and Indian vowels, are read too. |
+| **Text above your hand** | The letter or word being read is written above the hand that signs it, and turns green when it is added. |
+| **Whole sentences** | `ME STORE GO YESTERDAY` becomes "I went to the store yesterday." Lower your hands to finish a sentence and start the next. |
 | **A window of its own** | The webcam Studio fills a separate window, with a full screen button. |
 | **Speech** | The sentence is read aloud in the pack's language, using your browser's voices. |
 | **Faces and posture** | Optional tracking notices raised brows for questions and head shakes for negation. |
@@ -79,16 +80,17 @@ npm start
 
 Open **http://localhost:3001** and press **Start webcam**. Browsers allow webcams only on `localhost` or HTTPS, so opening `index.html` as a file will not work.
 
-To get natural sentences, copy `backend/.env.example` to `backend/.env`, add a key from [Google AI Studio](https://aistudio.google.com/apikey) as `GOOGLE_API_KEY`, and restart. `.env` is ignored by git.
+Sentences work without any key. To have Gemini word them more freely, copy `backend/.env.example` to `backend/.env`, add a key from [Google AI Studio](https://aistudio.google.com/apikey) as `GOOGLE_API_KEY`, and restart. `.env` is ignored by git.
 
 ## Using the Studio
 
 The main page introduces the project. **Start webcam** opens the Studio, a full-size page in its own window with the camera on one side and every tool on the other. On a phone it opens in the same tab. **Full screen** hides the rest of the browser, and `studio.html` can be bookmarked.
 
 1. Choose a sign language, then allow access to your webcam.
-2. Hold a letter until the ring closes, or make a word at a normal pace. It appears under **Your sentence**.
-3. Press **Space** to end a fingerspelled word. **Backspace** and **Clear All** fix mistakes.
-4. Press **Speak** to hear the sentence, or **Copy Text** to use it elsewhere.
+2. Hold a letter until the ring closes, or make a word at a normal pace. It appears above your hand, and then under **Your sentence**.
+3. Sign the next word. When you lower your hands for two seconds, the sentence ends and the next sign starts a new one.
+4. Press **Space** to end a fingerspelled word. **Backspace** and **Clear All** fix mistakes.
+5. Press **Speak** to hear the sentence, tick **Speak each sentence when I lower my hands** to have it done for you, or **Copy Text** to use it elsewhere.
 
 | Mode | What it reads |
 | --- | --- |
@@ -182,9 +184,9 @@ Tips: face the light, keep your shoulders in view, and add clips from more peopl
 
 1. **Track.** MediaPipe finds 21 points on each hand in every webcam frame.
 2. **Normalize.** Points are measured from the wrist and scaled to the hand, so distance from the camera does not matter. Speed is added, and frames are resampled to a steady 30 a second.
-3. **Classify.** A still hand goes to the handshape classifier: a small network for ASL letters, rules for the other languages, and nearest neighbours for poses you record. J and Z are read from the path of the hand. A moving hand goes to the networks, which look at the last 30 frames.
+3. **Classify.** A still hand goes to the handshape classifier: a small network for ASL letters, rules for the other languages, and nearest neighbours for poses you record. J and Z are read from the path of the hand. A moving hand goes to the word networks, which look at the last 30 frames.
 4. **Decide.** Five predictions are averaged, and a sign must pass the confidence threshold. Letters must be held for 800 ms, and a 1.5 second pause prevents repeats.
-5. **Speak.** The gloss is tidied, rewritten as a sentence and read aloud.
+5. **Speak.** The signs are rewritten as a sentence and read aloud. Without a key, grammar rules in the browser put English words in order, and add tense, articles and question marks. Other languages list the words.
 
 ![A waving hand fills the 30 frame window and is read as HELLO](assets/readme/motion.svg)
 
@@ -196,13 +198,13 @@ flowchart LR
   f -->|moving hand| l[Ready-made and trained LSTM]
   s --> g[Gloss]
   l --> g
-  g -->|offline| r[Phrase rules]
+  g -->|offline| r[Grammar rules]
   g -->|with a key| ai[Express proxy and Gemini]
   r --> v[Text and speech]
   ai --> v
 ```
 
-The network is an LSTM of 64 units, an LSTM of 32, a dense layer of 32 and a softmax, trained with Adam at 0.001. It also learns a "no sign" class, so a resting hand is not forced into a word.
+The network is an LSTM of 64 units, an LSTM of 32, a dense layer of 32 and a softmax, trained with Adam at 0.001. It also learns a "no sign" class, so a resting hand is not forced into a word. The ready-made ASL words use a larger one, of 96 and 64 units. It follows whichever hand moves most, turns a left hand into a right one, and also sees where that hand is next to the face, because MOM and DAD differ only in that.
 
 ## Privacy
 
@@ -261,9 +263,11 @@ SayLess/
 ├── static-classifier.js      Handshape rules and your own poses
 ├── letter-model.js           The trained ASL alphabet
 ├── letter-motion.js          J and Z, drawn in the air
+├── word-input.js             The signing hand and its place next to the face
 ├── lstm-model.js             Moving signs: training and prediction
 ├── decoder.js                Smoothing, holds and pauses
-├── gloss-translator.js       Signs to a sentence
+├── gloss-translator.js       Signs to sentences, online or offline
+├── sentence-rules.js         English grammar rules for the offline sentences
 ├── language-packs.js         The eight packs
 ├── storage.js                Saving, import and export
 ├── hand-model.js             The 3D hand behind the demos and artwork
@@ -295,7 +299,7 @@ cd backend && npm test      # API tests, after npm install
 | The wrong sign appears | Raise **Confidence needed**, or record more clips of both signs and train again. |
 | A word is never recognized | Check that it is ready-made or trained. Record 10 to 15 clips, with some variety. |
 | No voice, or the wrong one | Install a voice for that language in your system settings. |
-| Sentences stay literal | Set `GOOGLE_API_KEY` and restart. The offline rules know only a few phrases. |
+| Sentences stay literal | Set `GOOGLE_API_KEY` and restart. The offline rules cover simple English sentences, and other languages only list the words. |
 
 ## Contributing
 

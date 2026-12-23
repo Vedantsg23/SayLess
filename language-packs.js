@@ -26,7 +26,14 @@ export const BUILT_IN_PACKS = [
     // Every letter is read by the trained alphabet in letter-model.js. These rules
     // add the gestures, and cover the easy letters until it has loaded.
     staticSigns: { ...ONE_HANDED, FIST: "S", "I LOVE YOU": "I LOVE YOU" }, twoHandedSigns: false,
-    words: ["HELLO", "THANK YOU", "PLEASE", "YES", "NO", "HELP", "SORRY", "I LOVE YOU"]
+    words: [
+      "HELLO", "THANK YOU", "PLEASE", "YES", "NO", "HELP", "BABY", "BAD", "BATHROOM", "BOOK", "BYE",
+      "CAN", "CAR", "COFFEE", "COLD", "DAD", "DOCTOR", "DRINK", "EAT", "FINISH", "FRIEND", "GO", "GOOD",
+      "HAPPY", "HAVE", "HE/SHE", "HOME", "HOT", "HOW", "HUNGRY", "LIKE", "LOVE", "ME/MY", "MILK", "MOM",
+      "MORE", "MORNING", "NEED", "NIGHT", "NOT", "NOW", "PLAY", "READ", "SAD", "SCHOOL", "SEE", "SICK",
+      "SLEEP", "STOP", "STORE", "THIRSTY", "TIRED", "TOMORROW", "WAIT", "WANT", "WATER", "WE", "WHAT",
+      "WHERE", "WHO", "WHY", "WORK", "YESTERDAY", "YOU", "SORRY", "I LOVE YOU"
+    ]
   },
   {
     code: "ISL", flag: "🇮🇳", name: "Indian Sign Language", region: "India",
