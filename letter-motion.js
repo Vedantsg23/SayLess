@@ -7,9 +7,9 @@ import { distance, SIDES } from "./features.js";
 import { asRightHand, MOVING_LETTERS } from "./letter-model.js";
 
 export const STEPS = 16;
-const LENGTHS_MS = [300, 450, 650, 900, 1250, 1700];
-const HISTORY_MS = 1900;
-const MAX_GAP_MS = 200;
+const LENGTHS_MS = [300, 450, 650, 900, 1250, 1700, 2300, 3000];
+const HISTORY_MS = 3300;
+const MAX_GAP_MS = 350;
 const TRACED = [5, 8, 20];
 // The handshape is averaged over the start, middle and end of the stroke.
 const PARTS = [[0, 5], [5, 11], [11, STEPS]];
