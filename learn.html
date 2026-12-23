@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Learn sign language: SayLess</title>
-  <meta name="description" content="Learn alphabets and everyday signs in eight sign languages, then practise them in front of your webcam.">
+  <meta name="description" content="Go from the alphabet to full sentences and conversations in eight sign languages, with practice in front of your webcam.">
   <meta name="theme-color" content="#e9f6fe">
   <link rel="canonical" href="https://sayless-jet.vercel.app/learn.html">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="SayLess">
   <meta property="og:title" content="Learn sign language with SayLess">
-  <meta property="og:description" content="Learn alphabets and everyday signs in eight sign languages, then practise them in front of your webcam.">
+  <meta property="og:description" content="Go from the alphabet to full sentences and conversations in eight sign languages, with practice in front of your webcam.">
   <meta property="og:url" content="https://sayless-jet.vercel.app/learn.html">
   <meta property="og:image" content="https://sayless-jet.vercel.app/assets/share.jpg">
   <meta property="og:image:width" content="1200">
@@ -34,16 +34,19 @@
       <a href="index.html">Home</a>
       <a href="studio.html" data-studio>Studio</a>
       <a href="learn.html" aria-current="page">Learn</a>
+      <a href="speak.html" data-speak>Speak</a>
     </nav>
   </header>
 
   <main>
     <div class="learn-head">
       <h1>Learn to sign</h1>
-      <p>Pick a language, watch a sign, then copy it in front of your webcam.</p>
+      <p>Start with the alphabet and work up to whole conversations. Watch a sign, read what it means, then copy it in front of your webcam.</p>
     </div>
 
     <div class="learn-languages" id="languages" role="group" aria-label="Sign language to learn"></div>
+
+    <ol class="path" id="path" aria-label="Your path, from beginner to advanced"></ol>
 
     <div class="lesson-bar">
       <div class="units" id="units" role="group" aria-label="Lesson"></div>
@@ -60,6 +63,7 @@
         <div class="demo" id="demo">
           <canvas id="demo-canvas" role="img" hidden></canvas>
           <div class="demo-media" id="demo-media"></div>
+          <p class="caption" id="caption" hidden></p>
           <span class="corners" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
           <div class="demo-tools" id="demo-tools">
             <button type="button" id="play" aria-pressed="false">Pause</button>
@@ -70,6 +74,8 @@
         <div class="sign-text" id="sign-text">
           <h2 id="sign-label"></h2>
           <p class="meaning" id="sign-meaning"></p>
+          <ol class="gloss" id="gloss" aria-label="Signs in order" hidden></ol>
+          <div class="script" id="script" hidden></div>
           <p id="sign-how"></p>
           <p class="credit" id="sign-credit"></p>
         </div>
@@ -91,17 +97,24 @@
             <p id="mirror-text">Your webcam shows you next to the sign. The video stays on this device.</p>
             <button class="button solid" id="start-camera" type="button">Start webcam</button>
           </div>
-          <span class="target" id="target" hidden></span>
+          <p class="target" id="target" hidden></p>
+          <p class="read" id="read" hidden></p>
           <i class="hold" id="hold" aria-hidden="true"></i>
         </div>
         <p class="feedback" id="feedback" role="status"></p>
         <div class="row">
+          <button class="button solid" id="step-next" type="button" hidden>Next word</button>
           <button class="button solid" id="learned" type="button">I've got it</button>
           <button class="button" id="previous" type="button">Previous</button>
           <button class="button" id="next" type="button">Next sign</button>
           <button class="link" id="stop-camera" type="button" hidden>Stop webcam</button>
         </div>
       </div>
+    </section>
+
+    <section class="finished" id="finished" hidden aria-live="polite">
+      <div><h2 id="finished-title"></h2><p id="finished-text"></p></div>
+      <button class="button solid" id="finished-next" type="button"></button>
     </section>
 
     <section aria-labelledby="tiles-title" id="tiles-section">
@@ -121,7 +134,7 @@
     <div>
       <h2>Ready to be read?</h2>
       <p>Open the Studio and sign to your webcam. What you just practised turns into text and speech.</p>
-      <div class="row"><a class="button solid" href="studio.html" data-studio>Open the Studio</a><a class="button" href="index.html#spell">Spell your name</a></div>
+      <div class="row"><a class="button solid" href="studio.html" data-studio>Open the Studio</a><a class="button" href="speak.html" data-speak>Speak in sign</a></div>
     </div>
     <img src="assets/scenes/signer.webp" alt="" loading="lazy">
     <div class="footer-row"><span>SayLess</span><span>Webcam video stays on your device</span><a href="https://github.com/Vedantsg23/SayLess">Code on GitHub</a></div>
