@@ -63,7 +63,28 @@ export const POSES = {
 const lerp = (a, b, t) => a + (b - a) * t;
 const rad = (deg) => (deg * Math.PI) / 180;
 
+const BONES = [1, 5, 9, 13, 17].flatMap((base) => [[0, base], [base, base + 1], [base + 1, base + 2], [base + 2, base + 3]]);
+let boneLengths = null;
+
+/** Keeps the direction of every bone and gives it this hand's own length, so any tracked hand fits the figure. */
+export function fitBones(points) {
+  boneLengths ??= measureBones(buildHand(POSES["OPEN PALM"]));
+  const out = [[0, 0, 0]];
+  BONES.forEach(([a, b], i) => {
+    const d = points[b].map((v, k) => v - points[a][k]);
+    const scale = boneLengths[i] / (Math.hypot(...d) || 1);
+    out[b] = d.map((v, k) => out[a][k] + v * scale);
+  });
+  return out;
+}
+const measureBones = (points) => BONES.map(([a, b]) => Math.hypot(...points[a].map((v, k) => v - points[b][k])));
+
 export function mixPoses(a, b, t) {
+  // Poses taken from a real hand are plain points. Halfway between two of them, bones keep their length.
+  if (a.points || b.points) {
+    const to = buildHand(b);
+    return { points: fitBones(buildHand(a).map((p, i) => p.map((v, k) => lerp(v, to[i][k], t)))), roll: 0 };
+  }
   return {
     curls: a.curls.map((c, f) => c.map((v, j) => lerp(v, b.curls[f][j], t))),
     thumb: a.thumb.map((p, i) => p.map((v, k) => lerp(v, b.thumb[i][k], t))),
@@ -74,6 +95,7 @@ export function mixPoses(a, b, t) {
 
 /** Returns 21 [x, y, z] points in local space. */
 export function buildHand(p) {
+  if (p.points) return p.points;
   const points = [[0, 0, 0], THUMB_BASE, ...p.thumb];
   FINGERS.forEach((finger, f) => {
     const splay = rad(p.splay[f]);

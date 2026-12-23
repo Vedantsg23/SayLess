@@ -5,7 +5,7 @@
 import { buildHand, HAND_CONNECTIONS, mixPoses, POSES } from "./hand-model.js";
 
 const THREE_URL = "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js";
-const PALM = 0.205;
+export const PALM = 0.205;
 const UPPER_ARM = 0.52;
 const FOREARM = 0.5;
 const JOINT_RADIUS = [0.15, 0.15, 0.135, 0.12, 0.1, 0.125, 0.112, 0.1, 0.088, 0.128, 0.115, 0.102, 0.09, 0.122, 0.11, 0.098, 0.086, 0.112, 0.098, 0.088, 0.078];
@@ -176,11 +176,13 @@ export async function createSigner({ look = "sky", pixelRatio = Math.min(2, devi
       upper: add(new T.CylinderGeometry(0.1, 0.13, 1, 32, 1, true), shirt),
       fore: add(new T.CylinderGeometry(0.078, 0.1, 1, 32, 1, true), shirt),
       cuff: add(new T.CylinderGeometry(0.082, 0.082, 1, 32), trim),
-      wrist: add(rod, skin)
+      wrist: add(rod, skin),
+      heel: add(ball, skin)
     };
     parts.shoulder.position.copy(shoulder);
     parts.shoulder.scale.setScalar(0.131);
     parts.elbow.scale.setScalar(0.101);
+    parts.heel.scale.setScalar(0.046);
     const joints = new T.InstancedMesh(ball, skin, 21);
     const bones = new T.InstancedMesh(rod, skin, METACARPALS.length);
     const fingers = FINGER_BONES.map(([a, b]) => add(new T.CylinderGeometry(JOINT_RADIUS[b] * PALM, JOINT_RADIUS[a] * PALM, 1, 24, 1, true), skin));
@@ -209,6 +211,7 @@ export async function createSigner({ look = "sky", pixelRatio = Math.min(2, devi
   const cuffEnd = new T.Vector3();
   const euler = new T.Euler();
   const spin = new T.Quaternion();
+  const [alongPalm, acrossPalm, outOfPalm] = [new T.Vector3(), new T.Vector3(), new T.Vector3()];
 
   function placeArm(arm, { wrist, pose, rotation = [0, 0, 0] }) {
     const { s, shoulder, parts, joints, bones, fingers, palm, points } = arm;
@@ -236,7 +239,8 @@ export async function createSigner({ look = "sky", pixelRatio = Math.min(2, devi
     cuffEnd.copy(target).addScaledVector(forward, -0.07);
     lay(parts.fore, elbow, cuffEnd);
     lay(parts.cuff, cuffEnd.clone().addScaledVector(forward, -0.045), cuffEnd.clone().addScaledVector(forward, 0.012));
-    lay(parts.wrist, cuffEnd, target.clone().addScaledVector(forward, 0.02), 0.052);
+    lay(parts.wrist, cuffEnd, target, 0.048);
+    parts.heel.position.copy(target);
 
     // The model's right hand has its thumb on +x when the palm faces the viewer,
     // which is also true of a right hand held up on this person's right side.
@@ -250,7 +254,11 @@ export async function createSigner({ look = "sky", pixelRatio = Math.min(2, devi
     FINGER_BONES.forEach(([a, b], i) => lay(fingers[i], points[a], points[b]));
     lay(palm, points[0], points[9]);
     palm.position.lerp(points[13], 0.12);
-    palm.quaternion.copy(spin);
+    // The palm faces wherever its knuckles do, which matters for hands held sideways.
+    alongPalm.subVectors(points[9], points[0]).normalize();
+    acrossPalm.subVectors(points[5], points[17]);
+    acrossPalm.addScaledVector(alongPalm, -acrossPalm.dot(alongPalm)).normalize();
+    palm.quaternion.setFromRotationMatrix(matrix.makeBasis(acrossPalm, alongPalm, outOfPalm.crossVectors(acrossPalm, alongPalm)));
     palm.scale.set(0.34 * PALM, 0.58 * PALM, 0.155 * PALM);
     joints.instanceMatrix.needsUpdate = bones.instanceMatrix.needsUpdate = true;
   }

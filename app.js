@@ -631,6 +631,7 @@ async function usePack(code) {
   state.data = data;
   state.label = null;
   settings.pack = pack.code;
+  $("learn").href = pack.custom ? "learn.html" : `learn.html#${pack.code}`;
   saveSettings();
   knn.load(data.poses);
   simulator.setPack(pack);

@@ -95,10 +95,31 @@
 .watch h2 { font-size: clamp(1.9rem, 3.4vw, 3.4rem); margin-bottom: 12px; }
 .gaps { display: grid; gap: 6px; max-width: 46em; }
 
+/* Entrance, in step with the main page */
+.learn-head h1 { clip-path: inset(-10% 0 -25%); animation: rise 1s var(--out) both; }
+.learn-head p, .learn-languages button, .lesson-bar, .lesson { animation: settle 0.9s var(--out) both; }
+.learn-head p { animation-delay: 0.12s; }
+.learn-languages button { animation-delay: calc(0.16s + var(--i, 0) * 45ms); }
+.lesson-bar { animation-delay: 0.45s; }
+.lesson { animation-delay: 0.52s; }
+@keyframes rise { from { translate: 0 60%; opacity: 0; } }
+@keyframes settle { from { translate: 0 22px; opacity: 0; } }
+
+.learn-footer { position: relative; display: grid; align-content: center; min-height: 70vh; padding: 12vh var(--gutter) 90px; overflow: hidden; background: radial-gradient(75% 85% at 74% 104%, rgba(56, 189, 248, 0.62), rgba(2, 132, 199, 0.28) 45%, transparent 76%) var(--ink); color: var(--paper); }
+.learn-footer > div:first-child { position: relative; z-index: 1; display: grid; gap: 18px; width: min(46vw, 620px); }
+.learn-footer p { color: var(--pale); font-size: clamp(1rem, 1.4vw, 1.4rem); }
+.learn-page .learn-footer .button.solid { background: var(--sky); border-color: var(--sky); color: var(--ink); }
+.learn-footer img { position: absolute; right: 9vw; bottom: 0; height: 62vh; }
+
 @media (max-width: 1080px) {
   .learn-languages { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 @media (max-width: 820px) {
+  .learn-footer { padding-top: 8vh; }
+  .learn-footer > div:first-child { width: auto; }
+  .learn-footer img { position: static; height: 46vh; margin: 20px auto 0; }
+  .learn-footer { padding-bottom: 24px; }
+  .learn-footer .footer-row { position: relative; inset: auto; margin: 0; padding-bottom: 0; }
   .lesson, .watch { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 520px) {
@@ -112,4 +133,5 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .progress-track i { transition: none; }
+  .learn-page * { animation: none; }
 }

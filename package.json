@@ -9,6 +9,7 @@
   "scripts": {
     "start": "npx serve -l 3000 .",
     "test": "node --test tests/*.test.js",
-    "readme-art": "node tools/readme-art.js"
+    "readme-art": "node tools/readme-art.js",
+    "letter-poses": "node tools/letter-poses.js"
   }
 }
