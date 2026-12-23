@@ -25,12 +25,17 @@ export class ProbabilitySmoother {
   }
 }
 
-/** Commits a word when the smoothed confidence is high and the cooldown is over. */
+/**
+ * Commits a word when the smoothed confidence is high. The same word needs a long
+ * pause before it counts again, but the next word of a sentence only a short one.
+ */
 export class DynamicDecoder {
-  constructor({ cooldownMs = 1500, ignore = null } = {}) {
+  constructor({ cooldownMs = 1500, nextWordMs = 700, ignore = null } = {}) {
     this.cooldownMs = cooldownMs;
+    this.nextWordMs = nextWordMs;
     this.ignore = ignore;
     this.smoother = new ProbabilitySmoother();
+    this.last = null;
     this.readyAt = 0;
   }
 
@@ -40,12 +45,21 @@ export class DynamicDecoder {
     const ranked = labels.map((label, i) => ({ label, confidence: smoothed[i] }))
       .sort((a, b) => b.confidence - a.confidence);
     const [top] = ranked;
-    if (this.smoother.full && time >= this.readyAt && top.label !== this.ignore && top.confidence >= threshold) {
+    const readyAt = top.label === this.last ? this.readyAt : this.readyAt - this.cooldownMs + this.nextWordMs;
+    if (this.smoother.full && time >= readyAt && top.label !== this.ignore && top.confidence >= threshold) {
+      this.last = top.label;
       this.readyAt = time + this.cooldownMs;
       this.smoother.clear();
       return { ranked, commit: top.label };
     }
     return { ranked, commit: null };
+  }
+
+  /** Reads no word at all for a full cooldown. */
+  pause(time) {
+    this.smoother.clear();
+    this.last = null;
+    this.readyAt = time + 2 * this.cooldownMs - this.nextWordMs;
   }
 
   cooldown(time) {
@@ -54,21 +68,25 @@ export class DynamicDecoder {
 
   reset() {
     this.smoother.clear();
+    this.last = null;
     this.readyAt = 0;
   }
 }
 
 /** Commits a pose once it has been held steady. It must be released to repeat. */
 export class HoldDecoder {
-  constructor({ holdMs = 800, graceMs = 160 } = {}) {
+  constructor({ holdMs = 800, graceMs = 160, slack = 0.25 } = {}) {
     this.holdMs = holdMs;
+    this.slack = slack;
     this.graceMs = graceMs;
     this.reset();
   }
 
   /** `reading` is { label, confidence } or null. Returns { progress, commit }. */
   push(reading, threshold, time) {
-    const label = reading && reading.confidence >= threshold ? reading.label : null;
+    // A hold has to start clearly. Tracking noise after that does not restart it.
+    const needed = reading && reading.label === this.label ? threshold - this.slack : threshold;
+    const label = reading && reading.confidence >= needed ? reading.label : null;
     if (label && label === this.label) {
       this.seenAt = time;
     } else if (this.label && time - this.seenAt <= this.graceMs) {

@@ -1,9 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { MANUAL_VALUES } from "../features.js";
 import { BUILT_IN_PACKS } from "../language-packs.js";
-import { BACKGROUND, BUILT_IN_WORDS, mergeReadings } from "../lstm-model.js";
+import { BACKGROUND, BUILT_IN_WORDS, inputSize, mergeReadings } from "../lstm-model.js";
 import { fromBase64 } from "../storage.js";
 
 for (const [code, words] of Object.entries(BUILT_IN_WORDS)) {
@@ -14,8 +13,10 @@ for (const [code, words] of Object.entries(BUILT_IN_WORDS)) {
     const pack = BUILT_IN_PACKS.find((p) => p.code === code);
     for (const word of words) assert.ok(pack.words.includes(word), word);
     const n = file.labels.length;
+    const [first, second] = file.units ?? [64, 32];
     assert.deepEqual(file.weights.map((w) => w.shape), [
-      [MANUAL_VALUES, 256], [64, 256], [256], [64, 128], [32, 128], [128], [32, 32], [32], [32, n], [n]
+      [inputSize({ oneHand: file.input === "one-hand" }), first * 4], [first, first * 4], [first * 4],
+      [first, second * 4], [second, second * 4], [second * 4], [second, 32], [32], [32, n], [n]
     ]);
     for (const w of file.weights) fromBase64(w.data, w.shape.reduce((a, b) => a * b, 1));
   });

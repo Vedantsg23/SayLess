@@ -93,6 +93,7 @@
         <h3>Your sentence</h3>
         <div class="tokens" id="tokens" aria-label="Recognized signs"></div>
         <p class="sentence" id="polished-output" aria-live="polite"></p>
+        <p class="hint">Lower your hands for two seconds to finish a sentence.</p>
         <div class="row tight">
           <button class="button small" id="add-space" type="button">Space</button>
           <button class="button small" id="backspace" type="button">Backspace</button>
@@ -103,6 +104,7 @@
           <button class="button solid grow" id="speak" type="button">Speak</button>
           <button class="button grow" id="rewrite" type="button" title="Needs a sentence server, set under Manage Languages">Rewrite as a sentence</button>
         </div>
+        <label class="switch"><input type="checkbox" id="auto-speak"><span>Speak each sentence when I lower my hands</span></label>
 
         <div class="settings">
           <label class="field"><span>Voice</span><select id="locale"></select></label>
@@ -125,7 +127,7 @@
         <div class="labels" id="labels" role="radiogroup" aria-label="Sign to record"></div>
         <form class="inline-form" id="add-label">
           <label class="sr" for="new-label">New sign</label>
-          <input id="new-label" maxlength="40" placeholder="Add a sign, such as COFFEE" autocomplete="off">
+          <input id="new-label" maxlength="40" placeholder="Add a sign, such as PIZZA" autocomplete="off">
           <button class="button small" type="submit">Add</button>
         </form>
 

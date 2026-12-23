@@ -4,6 +4,7 @@
 
 import { FRAME_VALUES, MANUAL_VALUES, POSITION_VALUES, WINDOW_FRAMES, motionEnergy } from "./features.js";
 import { fromBase64 } from "./storage.js";
+import { signingCoverage, WORD_COVERAGE, WORD_VALUES, wordInput } from "./word-input.js";
 
 const TFJS_URL = "https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js";
 
@@ -40,21 +41,27 @@ export function loadTensorFlow() {
 
 /** Languages that ship with ready-made words. The files are listed in assets/models. */
 export const BUILT_IN_WORDS = {
-  ASL: ["HELLO", "HELP", "NO", "PLEASE", "THANK YOU", "YES"],
+  ASL: [
+    "BABY", "BAD", "BATHROOM", "BOOK", "BYE", "CAN", "CAR", "COFFEE", "COLD", "DAD", "DOCTOR", "DRINK",
+    "EAT", "FINISH", "FRIEND", "GO", "HAPPY", "HAVE", "HE/SHE", "HELLO", "HELP", "HOME", "HOW", "HUNGRY",
+    "LIKE", "LOVE", "ME/MY", "MILK", "MOM", "MORE", "NEED", "NIGHT", "NO", "NOT", "NOW", "PLAY", "PLEASE",
+    "READ", "SAD", "SEE", "SICK", "SLEEP", "STOP", "STORE", "THANK YOU", "THIRSTY", "TIRED", "TOMORROW",
+    "WAIT", "WANT", "WATER", "WE", "WHAT", "WHERE", "WHO", "WHY", "WORK", "YES", "YESTERDAY"
+  ],
   ISL: ["HELLO", "THANK YOU"]
 };
 
 export const modelUrl = (code) => `indexeddb://sign-lstm-${code}`;
-export const inputSize = (nonManual) => (nonManual ? FRAME_VALUES : MANUAL_VALUES);
+export const inputSize = ({ nonManual, oneHand }) => (oneHand ? WORD_VALUES : nonManual ? FRAME_VALUES : MANUAL_VALUES);
 
 /** `blank` skips the random starting weights, which take seconds to make and are wasted when stored ones follow. */
-export function buildModel(tf, numFeatures, numClasses, { blank = false } = {}) {
+export function buildModel(tf, numFeatures, numClasses, { units: [first, second] = [64, 32], blank = false } = {}) {
   const model = tf.sequential();
   const recurrentInitializer = blank ? "zeros" : "orthogonal";
   model.add(tf.layers.lstm({
-    units: 64, returnSequences: true, dropout: 0.2, recurrentInitializer, inputShape: [WINDOW_FRAMES, numFeatures]
+    units: first, returnSequences: true, dropout: 0.2, recurrentInitializer, inputShape: [WINDOW_FRAMES, numFeatures]
   }));
-  model.add(tf.layers.lstm({ units: 32, returnSequences: false, dropout: 0.2, recurrentInitializer }));
+  model.add(tf.layers.lstm({ units: second, returnSequences: false, dropout: 0.2, recurrentInitializer }));
   model.add(tf.layers.dense({ units: 32, activation: "relu" }));
   model.add(tf.layers.dense({ units: numClasses, activation: "softmax" }));
   model.compile({ optimizer: tf.train.adam(0.001), loss: "categoricalCrossentropy", metrics: ["accuracy"] });
@@ -169,6 +176,14 @@ function toTensors(tf, items, labels, numFeatures) {
   return [tf.tensor3d(x, [items.length, WINDOW_FRAMES, numFeatures]), tf.tensor2d(y, [items.length, labels.length])];
 }
 
+/** Raises scores to a power and makes them add up to 1 again. */
+export function sharpen(probabilities, gain = 1) {
+  if (gain === 1) return Array.from(probabilities);
+  const raised = Array.from(probabilities, (p) => p ** gain);
+  const total = raised.reduce((a, b) => a + b, 0) || 1;
+  return raised.map((p) => p / total);
+}
+
 /**
  * Joins the user's own model with the ready-made words. A word both know keeps its
  * higher score, and "nothing" needs both to agree. When the user's model sees one
@@ -189,7 +204,7 @@ export function mergeReadings(own, builtIn) {
 
 /** Builds a network here and fills it with weights, or throws if they do not fit. */
 function modelFromWeights(tf, meta, weights) {
-  const model = buildModel(tf, inputSize(meta.nonManual), meta.labels.length, { blank: true });
+  const model = buildModel(tf, inputSize(meta), meta.labels.length, { units: meta.units, blank: true });
   const expected = model.getWeights();
   const matches = expected.length === weights.length && expected.every((w, i) =>
     Array.isArray(weights[i].shape) && w.shape.join() === weights[i].shape.join() && w.size === weights[i].values.length);
@@ -226,10 +241,10 @@ export class SignModels {
     const file = await response.json();
     if (this.builtIn.has(code)) return true;
     const weights = file.weights.map((w) => ({ shape: w.shape, values: fromBase64(w.data) }));
-    const meta = { labels: file.labels, nonManual: false };
+    const meta = { labels: file.labels, nonManual: false, oneHand: file.input === "one-hand", units: file.units, gain: file.gain };
     const model = modelFromWeights(tf, meta, weights);
     // The first run compiles the network, which would otherwise freeze the first sign.
-    tf.tidy(() => { model.predict(tf.zeros([1, WINDOW_FRAMES, MANUAL_VALUES])); });
+    tf.tidy(() => { model.predict(tf.zeros([1, WINDOW_FRAMES, inputSize(meta)])); });
     this.builtIn.set(code, { model, meta });
     return true;
   }
@@ -237,6 +252,12 @@ export class SignModels {
   /** True when motion can be read, from the user's own model or the built-in one. */
   canRead(code) {
     return this.loaded.has(code) || this.builtIn.has(code);
+  }
+
+  /** True when a hand was in view for long enough to be read. */
+  seesEnough(code, window) {
+    if (this.builtIn.get(code)?.meta.oneHand && !this.loaded.has(code)) return signingCoverage(window.frames) >= WORD_COVERAGE;
+    return window.coverage >= 0.5;
   }
 
   meta(code) {
@@ -269,7 +290,7 @@ export class SignModels {
     let keep = false;
     try {
       const tf = await loadTensorFlow();
-      const numFeatures = inputSize(nonManual);
+      const numFeatures = inputSize({ nonManual });
       const model = buildModel(tf, numFeatures, labels.length);
       run.model = model;
       const [x, y] = toTensors(tf, train, labels, numFeatures);
@@ -317,20 +338,22 @@ export class SignModels {
     if (this.training) this.training.cancelled = true;
   }
 
-  /** Labels with a score each for a full window, or null when busy or untrained. */
-  async predict(code, windowFrames) {
+  /** Labels with a score each for a full SlidingWindow, or null when busy or untrained. */
+  async predict(code, window) {
     const entries = [this.loaded.get(code), this.builtIn.get(code)];
     if (!entries.some(Boolean) || this.busy || this.training) return null;
     this.busy = true;
+    const flat = window.flatten();
     const tf = globalThis.tf;
     const outputs = entries.map((entry) => entry && tf.tidy(() => {
       const { model, meta } = entry;
-      const numFeatures = inputSize(meta.nonManual);
-      return model.predict(tf.tensor3d(selectFeatures(windowFrames, numFeatures), [1, WINDOW_FRAMES, numFeatures]));
+      const numFeatures = inputSize(meta);
+      const input = meta.oneHand ? wordInput(window.frames, window.places) : selectFeatures(flat, numFeatures);
+      return model.predict(tf.tensor3d(input, [1, WINDOW_FRAMES, numFeatures]));
     }));
     try {
       const scores = await Promise.all(outputs.map((o) => o?.data()));
-      return mergeReadings(...scores.map((s, i) => s && { labels: entries[i].meta.labels, probabilities: Array.from(s) }));
+      return mergeReadings(...scores.map((s, i) => s && { labels: entries[i].meta.labels, probabilities: sharpen(s, entries[i].meta.gain) }));
     } finally {
       outputs.forEach((o) => o?.dispose());
       this.busy = false;

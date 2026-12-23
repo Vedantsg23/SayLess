@@ -61,6 +61,25 @@ test("serves the app but never the backend folder or secrets", async () => {
   }
 });
 
+test("serves every module and stylesheet the pages load", async () => {
+  const base = await start({ generate: null });
+  const queue = ["/", "/studio.html"];
+  const seen = new Set(queue);
+  for (const path of queue) {
+    const res = await fetch(base + path);
+    assert.equal(res.status, 200, path);
+    const text = await res.text();
+    const links = path.endsWith(".js")
+      ? text.matchAll(/(?:from|import)\s*\(?\s*["'](\.\/[^"']+\.js)["']/g)
+      : text.matchAll(/(?:src|href)="((?!https?:|\/\/)[^"#?]+\.(?:js|css))"/g);
+    for (const [, link] of links) {
+      const next = new URL(link, base + path).pathname;
+      if (!seen.has(next)) { seen.add(next); queue.push(next); }
+    }
+  }
+  assert.ok(seen.has("/letter-model.js") && seen.has("/letter-motion.js"));
+});
+
 test("only listed origins may read the API", async () => {
   const base = await start({ generate: null });
   const from = async (origin) => (await fetch(`${base}/api/health`, { headers: { Origin: origin } })).headers.get("access-control-allow-origin");

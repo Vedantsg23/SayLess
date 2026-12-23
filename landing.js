@@ -527,6 +527,14 @@ function layFacts() {
 /* ---------- Language deck ---------- */
 
 const FAN = [0, 5.4, -4.4, 6.8];
+/** What a pack can read at once, or what is waiting to be recorded. */
+const startingWords = ({ code, words }) => {
+  const ready = BUILT_IN_WORDS[code];
+  if (!ready) return `Starts with ${words.slice(0, 5).join(", ")} ready to record.`;
+  if (ready.length < 8) return `Reads ${ready.join(", ")} from the start.`;
+  return `Reads ${ready.length} words from the start, such as ${words.filter((word) => ready.includes(word)).slice(0, 5).join(", ")}.`;
+};
+
 const cards = BUILT_IN_PACKS.map((pack) => {
   const image = Object.assign(new Image(), { src: `assets/scenes/pack-${pack.code.toLowerCase()}.webp`, alt: "", loading: "lazy", width: 640, height: 800 });
   const use = element("button", "button", `Use ${pack.code}`);
@@ -536,7 +544,7 @@ const cards = BUILT_IN_PACKS.map((pack) => {
     openStudio(`studio.html#pack=${pack.code}&start=camera`);
   });
   const meta = element("div", "pack-meta", element("b", "", pack.code), `${pack.handedness}, ${pack.locales.join(", ")}`);
-  const body = element("div", "", element("h3", "", pack.name), element("p", "", `${pack.region}. ${BUILT_IN_WORDS[pack.code] ? `Reads ${BUILT_IN_WORDS[pack.code].join(", ")} from the start.` : `Starts with ${pack.words.slice(0, 5).join(", ")} ready to record.`}`), element("footer", "", use, meta));
+  const body = element("div", "", element("h3", "", pack.name), element("p", "", `${pack.region}. ${startingWords(pack)}`), element("footer", "", use, meta));
   const card = element("article", "pack-card", image, body);
   $("deck").append(card);
   return card;

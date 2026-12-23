@@ -25,6 +25,7 @@ SayLess watches your hands through an ordinary webcam, turns what you sign into 
 - [Using the Studio](#using-the-studio)
 - [Learn to sign](#learn-to-sign)
 - [Language packs](#language-packs)
+- [The ASL alphabet](#the-asl-alphabet)
 - [Ready-made words](#ready-made-words)
 - [Train and share a pack](#train-and-share-a-pack)
 - [How it works](#how-it-works)
@@ -42,12 +43,13 @@ SayLess watches your hands through an ordinary webcam, turns what you sign into 
 
 | | |
 | --- | --- |
-| **Letters and handshapes** | Fingerspelling and held shapes are read as soon as the webcam opens. |
-| **Ready-made words** | Six words in ASL and two in ISL work with no recording. |
+| **Letters and handshapes** | The full ASL alphabet, J and Z included, and held shapes are read as soon as the webcam opens. |
+| **Ready-made words** | 59 words in ASL and two in ISL work with no recording. |
 | **Lessons** | A Learn page teaches alphabets and words in all eight languages, with webcam practice and a quiz. |
 | **Your own signs** | Record a moving sign a few times and train a small network on it in the browser. |
-| **Two hands** | Both hands are tracked, for signs such as the British and Indian vowels. |
-| **Natural sentences** | `ME STORE GO YESTERDAY` becomes "I went to the store yesterday." Free-form rewriting needs a Gemini key. |
+| **Either hand, or both** | Sign with your left hand, your right hand or both. Two-handed letters, such as the British and Indian vowels, are read too. |
+| **Text above your hand** | The letter or word being read is written above the hand that signs it, and turns green when it is added. |
+| **Whole sentences** | `ME STORE GO YESTERDAY` becomes "I went to the store yesterday." Lower your hands to finish a sentence and start the next. |
 | **A window of its own** | The webcam Studio fills a separate window, with a full screen button. |
 | **Speech** | The sentence is read aloud in the pack's language, using your browser's voices. |
 | **Faces and posture** | Optional tracking notices raised brows for questions and head shakes for negation. |
@@ -58,7 +60,7 @@ SayLess watches your hands through an ordinary webcam, turns what you sign into 
 <sub>Recorded with the built-in simulated hand, which goes through the same recognition as a webcam. To try it, press <b>Use a simulated hand</b>.</sub>
 
 > [!IMPORTANT]
-> Only the [ready-made words](#ready-made-words) below work without recordings, and they miss some signs and sometimes react to signs they do not know. Every other moving sign needs your own recordings first. The built-in shapes cover part of each alphabet, and they are simple rules, not a certified interpreter. Please don't rely on SayLess for medical, legal or emergency communication.
+> Only the [ready-made words](#ready-made-words) below work without recordings, and they miss some signs and sometimes react to signs they do not know. Every other moving sign needs your own recordings first. Only ASL has its [full alphabet](#the-asl-alphabet), and some letters are missed. The other languages read part of theirs with simple rules. This is not a certified interpreter. Please don't rely on SayLess for medical, legal or emergency communication.
 
 ## Quick start
 
@@ -80,16 +82,17 @@ npm start
 
 Open **http://localhost:3001** and press **Start webcam**. Browsers allow webcams only on `localhost` or HTTPS, so opening `index.html` as a file will not work.
 
-To get natural sentences, copy `backend/.env.example` to `backend/.env`, add a key from [Google AI Studio](https://aistudio.google.com/apikey) as `GOOGLE_API_KEY`, and restart. `.env` is ignored by git.
+Sentences work without any key. To have Gemini word them more freely, copy `backend/.env.example` to `backend/.env`, add a key from [Google AI Studio](https://aistudio.google.com/apikey) as `GOOGLE_API_KEY`, and restart. `.env` is ignored by git.
 
 ## Using the Studio
 
 The main page introduces the project. **Start webcam** opens the Studio, a full-size page in its own window with the camera on one side and every tool on the other. On a phone it opens in the same tab. **Full screen** hides the rest of the browser, and `studio.html` can be bookmarked.
 
 1. Choose a sign language, then allow access to your webcam.
-2. Hold a letter until the ring closes, or make a word at a normal pace. It appears under **Your sentence**.
-3. Press **Space** to end a fingerspelled word. **Backspace** and **Clear All** fix mistakes.
-4. Press **Speak** to hear the sentence, or **Copy Text** to use it elsewhere.
+2. Hold a letter until the ring closes, or make a word at a normal pace. It appears above your hand, and then under **Your sentence**.
+3. Sign the next word. When you lower your hands for two seconds, the sentence ends and the next sign starts a new one.
+4. Press **Space** to end a fingerspelled word. **Backspace** and **Clear All** fix mistakes.
+5. Press **Speak** to hear the sentence, tick **Speak each sentence when I lower my hands** to have it done for you, or **Copy Text** to use it elsewhere.
 
 | Mode | What it reads |
 | --- | --- |
@@ -116,7 +119,7 @@ Raise **Confidence needed** if you see wrong signs, or lower it if signs are mis
 | **DGS** | Alphabet with Ä, Ö, Ü and SCH | Pictures |
 | **CSL** | Alphabet with ZH, CH, SH, NG, Ê and Ü | Text from the official standard |
 
-The drawn signers follow the recorded movements of real signers. Signs with no reliable, reusable source are left out, and the page says which. The webcam confirms only the [handshapes](#language-packs) and [ready-made words](#ready-made-words) that SayLess can read. You compare yourself with the example for the rest. A few minutes with a Deaf teacher will correct things this page cannot see.
+The drawn signers follow the recorded movements of real signers. Signs with no reliable, reusable source are left out, and the page says which. The webcam confirms only the [handshapes](#language-packs), [ASL letters](#the-asl-alphabet) except J and Z, and [ready-made words](#ready-made-words) that SayLess can read. You compare yourself with the example for the rest. A few minutes with a Deaf teacher will correct things this page cannot see.
 
 To add moving signs, see `tools/lesson-motion.py`. Everything a lesson shows is listed in `lessons.js`.
 
@@ -128,7 +131,7 @@ These handshapes are read without training. Open palm works too, and the exact s
 
 | Pack | Hands | Voices | Built-in handshapes |
 | --- | --- | --- | --- |
-| **ASL** American | One | `en-US` | A B C I L O V W Y, I LOVE YOU |
+| **ASL** American | One | `en-US` | [All 26 letters](#the-asl-alphabet), I LOVE YOU |
 | **ISL** Indian | Two | `en-IN`, `hi-IN` | Vowels A E I O U, C, NAMASTE |
 | **BSL** British | Two | `en-GB` | Vowels A E I O U, C |
 | **Auslan** Australian | Two | `en-AU` | Vowels A E I O U, C |
@@ -139,27 +142,55 @@ These handshapes are read without training. Open palm works too, and the exact s
 
 Every pack also reads open palm, fist and thumbs up. To add another language, press **+ Add Language** under **Manage Languages**.
 
+## The ASL alphabet
+
+All 26 letters are read as soon as the webcam starts. Hold 24 of them still for a moment. **J** and **Z** are drawn in the air: hook your little finger for J, and draw a zigzag with your index finger for Z.
+
+| Read as | Letters | On people the network never saw |
+| --- | --- | --- |
+| Dependable | A B C F H I K L N O T V W Y | 81% to 100% added correctly |
+| Often needs a second try | D E G P Q S | 53% to 70% |
+| Weak | M R U X | 42% to 59% |
+| Drawn | J Z | 157 of 157 film clips, each read once |
+
+The still letters were measured on 1,874 hands from users of [ASL Now!](https://asl-now.vercel.app), with that source left out of the training. Overall 78% were added correctly at the default 80% threshold, 6% were added as a wrong letter, and the rest were not added. The version in the app has also learned from those hands. In a second test, on photos by one person taken at unusual angles, 74% were right and 2% wrong, and M, N, P, Q and T were mostly missed.
+
+- **Look-alikes:** M and T, X and D, and R and U are the usual mix-ups. Face your palm to the camera, and for M, N and T let the thumb show between the fingers.
+- **J and Z** were tested on SigNN films kept out of the training. Quick fingerspelling by fluent signers is often too fast for them. Of 383 clips of ordinary words, 9 wrongly added a J or Z.
+- **A letter that keeps failing** can be taught: choose it under **Train Language Pack** and press **Capture held pose**. Your own poses win.
+
+To rebuild the networks, see `tools/train-letters.py`.
+
 ## Ready-made words
 
-| Pack | Word | Recognized | Tested on |
-| --- | --- | --- | --- |
-| ASL | PLEASE | 100% | 60 clips |
-| ASL | YES | 88% | 60 clips |
-| ASL | NO | 83% | 60 clips |
-| ASL | HELLO | 73% | 60 clips |
-| ASL | THANK YOU | 72% | 60 clips |
-| ASL | HELP | 71% | 48 clips |
-| ISL | THANK YOU | 86% | 21 clips |
-| ISL | HELLO | 71% | 21 clips |
+### ASL: 59 words
 
-These are clips played through the app's own features, network and decoder at the default 80% threshold, from people the network was not trained on. None of these words was read as another. Most ASL misses are phone clips where the hand is in view for too short a time.
+| How often it is read | Words |
+| --- | --- |
+| 9 in 10 or better | BATHROOM, BYE, COFFEE, DOCTOR, DRINK, HAPPY, HAVE, LIKE, ME/MY, NEED, NO, PLEASE, READ, THANK YOU, THIRSTY, TIRED, WANT, WHERE, WHO, YESTERDAY |
+| 7 to 9 in 10 | BABY, CAN, CAR, FINISH, FRIEND, HELLO, HOME, HUNGRY, MILK, MORE, NOW, PLAY, SAD, SEE, SLEEP, STORE, WAIT, WATER, WE, WORK, YES |
+| Half to 7 in 10 | BAD, BOOK, COLD, DAD, GO, HE/SHE, HELP, HOW, LOVE, MOM, NOT, SICK, STOP, TOMORROW, WHAT |
+| Less than half | EAT, NIGHT, WHY |
 
-- **ASL** comes from ten test signers. Of 240 clips of other signs, 9% wrongly added a word. GOOD, for example, can be read as THANK YOU.
-- **ISL is an early version.** Its source has 21 clips a word from only about six people, and signs differ between regions of India. Signers were told apart by recording order, because the source does not name them. The words were mostly missed for one group of clips. About 4% of other signs wrongly added a word.
+Measured on 651 clips from ten people the network never saw, at the default 80% threshold: **80% were read correctly, 9% were read as another word**, and the rest were not read. Each word has only 8 to 16 test clips, so take the groups as a guide.
+
+- **Either hand works.** With both hands making the sign, 76% were read. With the other hand resting in view, 74%.
+- **Whole sentences are harder.** In 206 runs of three signs, 84% of the signs were read, one wrong word was added in every two runs, and 43% came out exactly right.
+- **It guesses at signs it does not know.** 47% of clips of other signs were read as one of these words, and 62% for signs it never met in training. Keep to the words above, or record your own.
+- **YOU is not included**, because the source has no recordings of it. Record it under **Train Language Pack**, along with SORRY. GOOD, HOT, SCHOOL and MORNING were left out because they were mixed up with other words.
+
+### ISL: 2 words
+
+| Word | Recognized | Tested on |
+| --- | --- | --- |
+| THANK YOU | 86% | 21 clips |
+| HELLO | 71% | 21 clips |
+
+**ISL is an early version.** Its source has 21 clips a word from only about six people, and signs differ between regions of India. Signers were told apart by recording order, because the source does not name them. The words were mostly missed for one group of clips. About 4% of other signs wrongly added a word.
 
 Your own recordings are used alongside these words, and win when a sign matches both. To improve a ready-made word, record it under **Train Language Pack** and train.
 
-Words left out: GOOD MORNING in ISL was often confused with GOOD AFTERNOON. No recordings with a suitable licence were found for SORRY in ASL, or for WATER, HELP, YES and NO in ISL. I LOVE YOU and NAMASTE work as held poses.
+Words left out: GOOD MORNING in ISL was often confused with GOOD AFTERNOON. No recordings with a suitable licence were found for WATER, HELP, YES and NO in ISL. I LOVE YOU and NAMASTE work as held poses.
 
 To rebuild the networks, see `tools/extract-hands.py` and `tools/train-words.js`.
 
@@ -185,9 +216,9 @@ Tips: face the light, keep your shoulders in view, and add clips from more peopl
 
 1. **Track.** MediaPipe finds 21 points on each hand in every webcam frame.
 2. **Normalize.** Points are measured from the wrist and scaled to the hand, so distance from the camera does not matter. Speed is added, and frames are resampled to a steady 30 a second.
-3. **Classify.** A still hand goes to the handshape classifier, which combines rules with nearest neighbours. A moving hand goes to the networks, which look at the last 30 frames.
+3. **Classify.** A still hand goes to the handshape classifier: a small network for ASL letters, rules for the other languages, and nearest neighbours for poses you record. J and Z are read from the path of the hand. A moving hand goes to the word networks, which look at the last 30 frames.
 4. **Decide.** Five predictions are averaged, and a sign must pass the confidence threshold. Letters must be held for 800 ms, and a 1.5 second pause prevents repeats.
-5. **Speak.** The gloss is tidied, rewritten as a sentence and read aloud.
+5. **Speak.** The signs are rewritten as a sentence and read aloud. Without a key, grammar rules in the browser put English words in order, and add tense, articles and question marks. Other languages list the words.
 
 ![A waving hand fills the 30 frame window and is read as HELLO](assets/readme/motion.svg)
 
@@ -199,13 +230,13 @@ flowchart LR
   f -->|moving hand| l[Ready-made and trained LSTM]
   s --> g[Gloss]
   l --> g
-  g -->|offline| r[Phrase rules]
+  g -->|offline| r[Grammar rules]
   g -->|with a key| ai[Express proxy and Gemini]
   r --> v[Text and speech]
   ai --> v
 ```
 
-The network is an LSTM of 64 units, an LSTM of 32, a dense layer of 32 and a softmax, trained with Adam at 0.001. It also learns a "no sign" class, so a resting hand is not forced into a word.
+The network is an LSTM of 64 units, an LSTM of 32, a dense layer of 32 and a softmax, trained with Adam at 0.001. It also learns a "no sign" class, so a resting hand is not forced into a word. The ready-made ASL words use a larger one, of 96 and 64 units. It follows whichever hand moves most, turns a left hand into a right one, and also sees where that hand is next to the face, because MOM and DAD differ only in that.
 
 ## Privacy
 
@@ -264,10 +295,14 @@ SayLess/
 ├── app.js                    What runs the Studio
 ├── vision.js, overlay.js     Webcam tracking and drawing
 ├── features.js               Hand points to model inputs
-├── static-classifier.js      Letters and handshapes
+├── static-classifier.js      Handshape rules and your own poses
+├── letter-model.js           The trained ASL alphabet
+├── letter-motion.js          J and Z, drawn in the air
+├── word-input.js             The signing hand and its place next to the face
 ├── lstm-model.js             Moving signs: training and prediction
 ├── decoder.js                Smoothing, holds and pauses
-├── gloss-translator.js       Signs to a sentence
+├── gloss-translator.js       Signs to sentences, online or offline
+├── sentence-rules.js         English grammar rules for the offline sentences
 ├── language-packs.js         The eight packs
 ├── storage.js                Saving, import and export
 ├── hand-model.js             The 3D hand behind the demos and artwork
@@ -299,7 +334,7 @@ cd backend && npm test      # API tests, after npm install
 | The wrong sign appears | Raise **Confidence needed**, or record more clips of both signs and train again. |
 | A word is never recognized | Check that it is ready-made or trained. Record 10 to 15 clips, with some variety. |
 | No voice, or the wrong one | Install a voice for that language in your system settings. |
-| Sentences stay literal | Set `GOOGLE_API_KEY` and restart. The offline rules know only a few phrases. |
+| Sentences stay literal | Set `GOOGLE_API_KEY` and restart. The offline rules cover simple English sentences, and other languages only list the words. |
 
 ## Contributing
 
@@ -312,7 +347,14 @@ Hand tracking by [MediaPipe](https://ai.google.dev/edge/mediapipe), training by 
 The ready-made words were trained on hand positions taken from two datasets, both licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). No video from either is included.
 
 - **ASL:** [PopSign ASL v2.1](https://signdata.cc.gatech.edu), by Thad Starner, Rohit Sridhar, Matthew So, Gururaj Deshpande and colleagues at the Georgia Institute of Technology and the Deaf Professional Arts Network.
-- **ISL:** [INCLUDE](https://zenodo.org/records/4010759), by Sridhar et al., AI4Bharat, ACM Multimedia 2020. This network also started from the ASL one.
+- **ISL:** [INCLUDE](https://zenodo.org/records/4010759), by Sridhar et al., AI4Bharat, ACM Multimedia 2020. This network also started from an earlier ASL one.
+
+The ASL alphabet was trained on hand positions from these sources. No pictures or video are included.
+
+- [FSboard](https://www.kaggle.com/datasets/googleai/fsboard) by Google, fingerspelling by Deaf signers, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Letters were located in the phrases automatically.
+- [ASL Now!](https://huggingface.co/datasets/sid220/asl-now-fingerspelling), MIT.
+- [American Sign Language Letters](https://universe.roboflow.com/david-lee-d0rhs/american-sign-language-letters) by David Lee, public domain, and [ASL Alphabet Test](https://www.kaggle.com/datasets/danrasband/asl-alphabet-test) by Dan Rasband, CC0.
+- [SigNN Video Data](https://www.kaggle.com/datasets/signnteam/asl-sign-language-alphabet-videos-j-z) for J and Z, CC0, with PopSign ASL as examples of other movements.
 
 Lesson pictures and clips are credited beside each sign and stay under their own licenses. The drawn signers follow hand and arm positions from [PopSign ASL v1.0](https://signdata.cc.gatech.edu) and [INCLUDE](https://zenodo.org/records/4010759), both CC BY 4.0. Again, no video is included.
 
