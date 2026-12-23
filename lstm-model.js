@@ -47,12 +47,14 @@ export const BUILT_IN_WORDS = {
 export const modelUrl = (code) => `indexeddb://sign-lstm-${code}`;
 export const inputSize = (nonManual) => (nonManual ? FRAME_VALUES : MANUAL_VALUES);
 
-export function buildModel(tf, numFeatures, numClasses) {
+/** `blank` skips the random starting weights, which take seconds to make and are wasted when stored ones follow. */
+export function buildModel(tf, numFeatures, numClasses, { blank = false } = {}) {
   const model = tf.sequential();
+  const recurrentInitializer = blank ? "zeros" : "orthogonal";
   model.add(tf.layers.lstm({
-    units: 64, returnSequences: true, dropout: 0.2, inputShape: [WINDOW_FRAMES, numFeatures]
+    units: 64, returnSequences: true, dropout: 0.2, recurrentInitializer, inputShape: [WINDOW_FRAMES, numFeatures]
   }));
-  model.add(tf.layers.lstm({ units: 32, returnSequences: false, dropout: 0.2 }));
+  model.add(tf.layers.lstm({ units: 32, returnSequences: false, dropout: 0.2, recurrentInitializer }));
   model.add(tf.layers.dense({ units: 32, activation: "relu" }));
   model.add(tf.layers.dense({ units: numClasses, activation: "softmax" }));
   model.compile({ optimizer: tf.train.adam(0.001), loss: "categoricalCrossentropy", metrics: ["accuracy"] });
@@ -187,7 +189,7 @@ export function mergeReadings(own, builtIn) {
 
 /** Builds a network here and fills it with weights, or throws if they do not fit. */
 function modelFromWeights(tf, meta, weights) {
-  const model = buildModel(tf, inputSize(meta.nonManual), meta.labels.length);
+  const model = buildModel(tf, inputSize(meta.nonManual), meta.labels.length, { blank: true });
   const expected = model.getWeights();
   const matches = expected.length === weights.length && expected.every((w, i) =>
     Array.isArray(weights[i].shape) && w.shape.join() === weights[i].shape.join() && w.size === weights[i].values.length);

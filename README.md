@@ -46,6 +46,7 @@ SayLess watches your hands through an ordinary webcam, turns what you sign into 
 | **Your own signs** | Record a moving sign a few times and train a small network on it in the browser. |
 | **Two hands** | Both hands are tracked, for signs such as the British and Indian vowels. |
 | **Natural sentences** | `ME STORE GO YESTERDAY` becomes "I went to the store yesterday." Free-form rewriting needs a Gemini key. |
+| **A window of its own** | The webcam Studio fills a separate window, with a full screen button. |
 | **Speech** | The sentence is read aloud in the pack's language, using your browser's voices. |
 | **Faces and posture** | Optional tracking notices raised brows for questions and head shakes for negation. |
 | **Portable packs** | Export a language with its recordings and trained model as one JSON file. |
@@ -81,7 +82,9 @@ To get natural sentences, copy `backend/.env.example` to `backend/.env`, add a k
 
 ## Using the Studio
 
-1. Choose a sign language, then press **Start webcam** and allow access.
+The main page introduces the project. **Start webcam** opens the Studio, a full-size page in its own window with the camera on one side and every tool on the other. On a phone it opens in the same tab. **Full screen** hides the rest of the browser, and `studio.html` can be bookmarked.
+
+1. Choose a sign language, then allow access to your webcam.
 2. Hold a letter until the ring closes, or make a word at a normal pace. It appears under **Your sentence**.
 3. Press **Space** to end a fingerspelled word. **Backspace** and **Clear All** fix mistakes.
 4. Press **Speak** to hear the sentence, or **Copy Text** to use it elsewhere.
@@ -229,9 +232,10 @@ curl -X POST http://localhost:3001/api/translate-gloss \
 
 ```text
 SayLess/
-├── index.html, style.css     The page
+├── index.html, style.css     The main page
+├── studio.html, studio.css   The full-size webcam page
 ├── landing.js, signer.js     Scroll scenes and the 3D signer
-├── app.js                    The Studio
+├── app.js                    What runs the Studio
 ├── vision.js, overlay.js     Webcam tracking and drawing
 ├── features.js               Hand points to model inputs
 ├── static-classifier.js      Letters and handshapes
@@ -264,7 +268,7 @@ cd backend && npm test      # API tests, after npm install
 
 | Problem | Try this |
 | --- | --- |
-| The webcam does not start | Use `localhost` or HTTPS, allow the camera in your browser, and close other apps that use it. |
+| The webcam does not start | Press **Start webcam** again. Use `localhost` or HTTPS, allow the camera in your browser, and close other apps that use it. |
 | Hands are lost or jumpy | Face the light, and keep your whole hand and shoulders in view. |
 | The wrong sign appears | Raise **Confidence needed**, or record more clips of both signs and train again. |
 | A word is never recognized | Check that it is ready-made or trained. Record 10 to 15 clips, with some variety. |
