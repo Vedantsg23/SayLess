@@ -314,7 +314,7 @@ body[data-tone=light] .brand, body[data-tone=light] .menu-button { color: var(--
 .footer small { font-size: 0.9rem; color: var(--sky); }
 .footer-link { width: 100%; padding-bottom: 14px; border-bottom: 1px solid rgba(233, 246, 254, 0.2); font: 400 clamp(1.4rem, 2.5vw, 2.6rem)/1.2 var(--display); letter-spacing: -0.03em; text-decoration: none; }
 .footer-links { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; width: 100%; margin-top: 18px; }
-.footer-links div { display: grid; gap: 7px; justify-items: start; }
+.footer-links div { display: grid; align-content: start; gap: 7px; justify-items: start; }
 .footer-links a, .footer-row a { text-decoration: none; background: linear-gradient(currentColor, currentColor) 0 100% / 0 1px no-repeat; transition: background-size 0.4s var(--out); }
 .footer-links a:hover, .footer-row a:hover { background-size: 100% 1px; }
 .footer-row { position: absolute; inset: auto var(--gutter) 24px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px; padding-top: 16px; border-top: 1px solid rgba(233, 246, 254, 0.18); font-size: 0.9rem; color: var(--pale); }
@@ -322,12 +322,14 @@ body[data-tone=light] .brand, body[data-tone=light] .menu-button { color: var(--
 @media (max-width: 1080px) {
   .hero-copy { width: 34vw; }
 }
-@media (max-width: 820px) {
+@media (max-width: 1020px) {
   .pill { display: none; }
   .menu-button { display: block; }
   .nav::before { content: ""; position: absolute; inset: 0 0 -20px; backdrop-filter: blur(14px); background: rgba(233, 246, 254, 0.7); mask: linear-gradient(#000 65%, transparent); transition: background 0.3s; }
   body[data-tone=dark] .nav::before { backdrop-filter: none; background: none; }
   body[data-at=studio] .nav::before { backdrop-filter: blur(14px); background: rgba(15, 23, 42, 0.8); }
+}
+@media (max-width: 820px) {
   .footer .stage::after { right: 0; }
   .hero { height: 380vh; }
   .hero-type { font-size: 23vw; inset-block-start: 12vh; }
