@@ -106,7 +106,7 @@ Raise **Confidence needed** if you see wrong signs, or lower it if signs are mis
 
 ![Two drawn signers show HELLO in American and THANK YOU in Indian Sign Language](assets/readme/learn.webp)
 
-**Learn** in the menu opens `learn.html`. Pick a language and a lesson, watch the sign, slow it down or mirror it, then copy it in front of your webcam. Progress is kept in your browser.
+**Learn** in the menu opens `learn.html`. Pick a language and a lesson, watch the sign, slow it down or mirror it, then copy it in front of your webcam. In ASL the camera checks the whole alphabet, including J and Z, which you draw in the air. Progress is kept in your browser.
 
 | Pack | What is taught | Shown as |
 | --- | --- | --- |
