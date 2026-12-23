@@ -1,0 +1,110 @@
+// vision.js
+// MediaPipe Tasks Vision: two-hand tracking, with optional pose and face.
+
+import { nonManualVector, SIDES } from "./features.js";
+
+// 0.10.35 is the last release that does not send usage metrics to Google. Later
+// versions post to a logging endpoint with no switch to turn it off.
+const VERSION = "0.10.35";
+const BASE = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${VERSION}`;
+const MODELS = "https://storage.googleapis.com/mediapipe-models";
+const HAND_MODEL = `${MODELS}/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task`;
+const POSE_MODEL = `${MODELS}/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task`;
+const FACE_MODEL = `${MODELS}/face_landmarker/face_landmarker/float16/1/face_landmarker.task`;
+
+const OTHER = { Left: "Right", Right: "Left" };
+
+/**
+ * MediaPipe names the signer's own hand when the frame is not mirrored, which is
+ * why tracking runs on the raw video and only the display is flipped.
+ * Assigns detections to left and right, keeping both when the labels collide.
+ */
+export function assignHands(result, aspect) {
+  const found = result.landmarks.map((points, i) => {
+    const category = (result.handedness ?? result.handednesses)[i][0];
+    return {
+      side: category.categoryName,
+      score: category.score,
+      points: points.map((p) => ({ x: p.x * aspect, y: p.y, z: p.z * aspect }))
+    };
+  }).sort((a, b) => b.score - a.score);
+
+  const hands = { Left: null, Right: null };
+  for (const hand of found) {
+    const side = hands[hand.side] ? OTHER[hand.side] : hand.side;
+    if (!hands[side]) hands[side] = { ...hand, side };
+  }
+  return hands;
+}
+
+export class HandTracker {
+  constructor() {
+    this.library = null;
+    this.files = null;
+    this.hand = null;
+    this.pose = null;
+    this.face = null;
+    this.nonManualOn = false;
+    this.lastNonManual = null;
+    this.frameCount = 0;
+    this.lastTime = 0;
+  }
+
+  async load() {
+    if (this.hand) return;
+    try {
+      this.library = await import(`${BASE}/vision_bundle.mjs`);
+      this.files = await this.library.FilesetResolver.forVisionTasks(`${BASE}/wasm`);
+    } catch (error) {
+      throw new Error("MediaPipe could not be downloaded. Check your connection and try again.", { cause: error });
+    }
+    this.hand = await this.create(this.library.HandLandmarker, HAND_MODEL, {
+      numHands: 2, minHandDetectionConfidence: 0.5, minHandPresenceConfidence: 0.5, minTrackingConfidence: 0.5
+    });
+  }
+
+  async create(Task, modelAssetPath, options) {
+    const build = (delegate) => Task.createFromOptions(this.files, {
+      baseOptions: { modelAssetPath, delegate }, runningMode: "VIDEO", ...options
+    });
+    try {
+      return await build("GPU");
+    } catch (error) {
+      console.warn("GPU tracking is unavailable, using the CPU instead:", error);
+      return build("CPU");
+    }
+  }
+
+  /** Loads pose and face tracking the first time they are switched on. */
+  async setNonManual(on) {
+    this.nonManualOn = on;
+    this.lastNonManual = null;
+    if (!on || !this.library) return;
+    this.pose ??= await this.create(this.library.PoseLandmarker, POSE_MODEL, { numPoses: 1 });
+    this.face ??= await this.create(this.library.FaceLandmarker, FACE_MODEL, { numFaces: 1, outputFaceBlendshapes: true });
+  }
+
+  /** Tracks one video frame. Coordinates come back unmirrored, in image heights. */
+  detect(video, now) {
+    const time = Math.max(now, this.lastTime + 1);
+    this.lastTime = time;
+    this.frameCount++;
+    const aspect = video.videoWidth / video.videoHeight;
+    const hands = assignHands(this.hand.detectForVideo(video, time), aspect);
+
+    // The face and body move slowly next to the hands, so every third frame is enough.
+    if (this.nonManualOn && this.pose && this.face && this.frameCount % 3 === 0) {
+      const scale = (points) => points?.map((p) => ({ x: p.x * aspect, y: p.y, z: p.z * aspect }));
+      const pose = this.pose.detectForVideo(video, time);
+      const face = this.face.detectForVideo(video, time);
+      this.lastNonManual = nonManualVector({
+        pose: scale(pose.landmarks[0]),
+        face: scale(face.faceLandmarks[0]),
+        blendshapes: face.faceBlendshapes[0]?.categories
+      });
+    }
+    return { time, aspect, hands, nonManual: this.nonManualOn ? this.lastNonManual : null };
+  }
+}
+
+export const countHands = (hands) => SIDES.filter((s) => hands[s]).length;

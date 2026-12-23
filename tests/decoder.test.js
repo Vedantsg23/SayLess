@@ -1,0 +1,61 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { DynamicDecoder, HoldDecoder, MotionGate } from "../decoder.js";
+
+const hold = (label, confidence = 0.95) => ({ label, confidence });
+
+test("a pose commits once after 800 ms and again only after release", () => {
+  const d = new HoldDecoder();
+  const commits = [];
+  const feed = (from, to, reading) => {
+    for (let t = from; t < to; t += 33) {
+      const { commit } = d.push(reading, 0.8, t);
+      if (commit) commits.push([commit, t]);
+    }
+  };
+  feed(0, 3000, hold("L"));
+  assert.equal(commits.length, 1);
+  assert.ok(commits[0][1] >= 800 && commits[0][1] < 850);
+  feed(3000, 3500, null);
+  feed(3500, 4500, hold("L"));
+  assert.equal(commits.length, 2);
+});
+
+test("a dropped frame does not restart the hold, low confidence never commits", () => {
+  const d = new HoldDecoder();
+  let committed = null;
+  for (let t = 0; t < 900; t += 33) committed ??= d.push(t % 330 === 0 && t ? null : hold("V"), 0.8, t).commit;
+  assert.equal(committed, "V");
+  const weak = new HoldDecoder();
+  for (let t = 0; t < 2000; t += 33) assert.equal(weak.push(hold("V", 0.6), 0.8, t).commit, null);
+});
+
+test("a word needs five agreeing predictions, then waits 1.5 seconds", () => {
+  const d = new DynamicDecoder({ ignore: "(NO SIGN)" });
+  const labels = ["HELLO", "(NO SIGN)"];
+  const commits = [];
+  for (let t = 0; t < 3300; t += 66) if (d.push([0.95, 0.05], labels, 0.8, t).commit) commits.push(t);
+  assert.equal(commits[0], 264);
+  assert.equal(commits.length, 2);
+  assert.ok(commits[1] - commits[0] >= 1500);
+});
+
+test("the background class is never spoken and one spike is not enough", () => {
+  const d = new DynamicDecoder({ ignore: "(NO SIGN)" });
+  const labels = ["HELLO", "(NO SIGN)"];
+  for (let i = 0; i < 20; i++) {
+    const row = i === 10 ? [0.99, 0.01] : [0.02, 0.98];
+    assert.equal(d.push(row, labels, 0.8, i * 66).commit, null);
+  }
+});
+
+test("the motion gate opens on movement and settles after it ends", () => {
+  const g = new MotionGate();
+  for (let t = 0; t < 500; t += 33) assert.equal(g.push(0.01, t), false);
+  for (let t = 500; t < 1000; t += 33) g.push(0.2, t);
+  assert.equal(g.moving, true);
+  g.push(0, 1010);
+  assert.equal(g.moving, true);
+  for (let t = 1043; t < 2200; t += 33) g.push(0, t);
+  assert.equal(g.moving, false);
+});
