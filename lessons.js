@@ -3,16 +3,29 @@
 // description from a named source. Nothing here is guessed: a sign with no reliable,
 // reusable source is left out, and the language's `missing` line says so.
 
+import { ASL_SENTENCES, GRAMMAR, ISL_SENTENCES } from "./sentences.js";
+import { meaningOf } from "./signs.js";
+
 const COMMONS = "https://commons.wikimedia.org/wiki/";
 const fileName = (name) => encodeURIComponent(name.replaceAll(" ", "_"));
 
-/** Pictures are resized by Wikimedia. Moving files are only served whole. */
-export const mediaUrl = (sign, width = 500) =>
+/** The way from the first letter to a conversation. */
+export const LEVELS = [
+  { id: 1, stage: "Beginner", title: "Alphabet" },
+  { id: 2, stage: "Beginner", title: "Words" },
+  { id: 3, stage: "Intermediate", title: "Phrases" },
+  { id: 4, stage: "Intermediate", title: "Sentences" },
+  { id: 5, stage: "Advanced", title: "Conversations" }
+];
+
+/** Pictures are resized by Wikimedia. Moving files are only served whole, and `src` marks our own copy. */
+export const mediaUrl = (sign, width = 500) => sign.src ??
   `${COMMONS}Special:FilePath/${fileName(sign.file)}${sign.kind === "image" ? `?width=${width}` : ""}`;
-export const sourcePage = (sign) => `${COMMONS}File:${fileName(sign.file)}`;
+export const sourcePage = (sign) => sign.page ?? `${COMMONS}File:${fileName(sign.file)}`;
 
 export const LICENSES = {
   "Public domain": "https://creativecommons.org/publicdomain/mark/1.0/",
+  CC0: "https://creativecommons.org/publicdomain/zero/1.0/",
   "CC BY 3.0": "https://creativecommons.org/licenses/by/3.0/",
   "CC BY 4.0": "https://creativecommons.org/licenses/by/4.0/",
   "CC BY-SA 3.0": "https://creativecommons.org/licenses/by-sa/3.0/",
@@ -28,9 +41,19 @@ const pictures = (letters, file, credit, how = {}) =>
 const clips = (list, kind, file, credit) =>
   list.map(([name, meaning, label = name]) => ({ label, meaning, kind, file: file(name), ...credit }));
 
-/** Signs drawn from hand positions in assets/lessons/<code>.json. */
-const motions = (list) => list.map(([motion, label]) => ({ label, kind: "motion", motion }));
-const ONE_HANDED = "The signers held a phone, so every sign here is the one-handed form.";
+/** Signs drawn from recorded movements. Each entry is a gloss, or a gloss with a line of help. */
+const motions = (code, list) => list.map((entry) => {
+  const [label, how] = [entry].flat();
+  const meaning = meaningOf(code, { gloss: label });
+  return { label, kind: "motion", motion: label, ...(meaning.toUpperCase() !== label && { meaning }), ...(how && { how }) };
+});
+const words = (code) => (id, title, list, note) => ({ id, level: 2, title, ...(note && { note }), signs: motions(code, list) });
+const ONE_HANDED = "Some signers held a phone, so a few two-handed signs are shown with one hand.";
+
+/** The rules of a language as its sentence lesson. */
+const grammar = (code) => ({
+  id: "grammar", level: 4, title: "How sentences work", note: "Read these first. Sign languages do not follow the word order of the spoken language around them.", source: GRAMMAR[code].source, signs: GRAMMAR[code].rules
+});
 
 /**
  * Some pictures have their letter printed in a corner. The quiz covers it.
@@ -210,82 +233,134 @@ const germanLetters = [...LATIN, "Ä", "Ö", "Ü", "SCH"].map((label) => ({
   ...("JS".includes(label) && { license: "CC BY 4.0" })
 }));
 
+/* ---------- American and Indian words ---------- */
+
+const asl = words("ASL");
+const ASL_WORDS = [
+  asl("greetings", "Greetings", ["HELLO", "GOODBYE", "PLEASE", "THANK YOU", "SORRY", "YES", "NO", "NICE", "MEET", "FINE", "I LOVE YOU"], ONE_HANDED),
+  asl("me-and-you", "You and me", [["I", "Point to yourself."], ["YOU", "Point at the person."], ["HE/SHE", "Point to where the person is, or to a place you choose for them."], "WE", ["MY", "A flat hand on your chest."], ["YOUR", "A flat palm towards the person."], ["HIS/HER", "A flat palm towards the place you chose for them."], "NAME", "DEAF", "SIGN", "LEARN"]),
+  asl("questions", "Questions", ["WHO", "WHAT", "WHERE", "WHEN", "WHY", "HOW", "WHICH"], "Lower your eyebrows while you ask these."),
+  asl("family", "Family", [["MOTHER", "Signs for women are made near the chin."], ["FATHER", "Signs for men are made near the forehead."], "BROTHER", "SISTER", "BABY", "CHILD", "CHILDREN", "GRANDMOTHER", "GRANDFATHER", "AUNT", "UNCLE", "COUSIN"]),
+  asl("people", "People", ["PERSON", "PEOPLE", "EVERYONE", "MAN", "WOMAN", "BOY", "GIRL", "FRIEND", "BOYFRIEND", "TEACHER", "DOCTOR", "NURSE", "POLICE"]),
+  asl("feelings", "Feelings", ["HAPPY", "SAD", "ANGRY", "SCARED", "TIRED", "SICK", "HURT", "HUNGRY", "THIRSTY", "BUSY", "CONFUSED"], "Let your face show the feeling. It is part of the sign."),
+  asl("first-verbs", "First actions", ["WANT", "NEED", "LIKE", "LOVE", "HATE", "HAVE", "GO", "COME", "HELP", "KNOW", "UNDERSTAND", "FORGET", "THINK"]),
+  asl("daily", "Every day", ["EAT", "DRINK", "SLEEP", "WAKE UP", "WORK", "PLAY", "READ", "WRITE", "COOK", "CLEAN", "WASH", "BUY", "DRIVE", "LIVE", "CALL"]),
+  asl("talking", "Talking", ["TALK", "SAY", "ASK", "ANSWER", "SHOW", "LISTEN", "HEAR", "SEE", "LOOK", "WATCH", "COMMUNICATE"]),
+  asl("doing", "More actions", ["GIVE", "TAKE", "BRING", "MAKE", "FIND", "FIX", "BREAK", "OPEN", "CLOSE", "START", "STOP", "FINISH", "WAIT", "HURRY", "CHOOSE"]),
+  asl("moving", "Moving and fun", ["SIT", "STAND", "WALK", "RUN", "RIDE", "SWIM", "DANCE", "SING", "DRAW", "HUG", "SMILE", "CRY", "CELEBRATE"]),
+  asl("time", "Time", ["NOW", "TODAY", "TOMORROW", "YESTERDAY", "MORNING", "NIGHT", "TONIGHT", "DAY", "TIME", "BEFORE", "AFTER", "LATER", "EARLY", "FUTURE"]),
+  asl("food", "Food and drink", ["FOOD", "WATER", "MILK", "COFFEE", "JUICE", "BREAD", "CHEESE", "CHICKEN", "PIZZA", "APPLE", "BANANA", "COOKIE", "CHOCOLATE", "CANDY", "BREAKFAST", "LUNCH", "DINNER", "DELICIOUS"]),
+  asl("places", "Places", ["HOME", "SCHOOL", "CLASS", "COLLEGE", "STORE", "BATHROOM", "KITCHEN", "ROOM", "OUTSIDE", "STREET", "CITY", "COUNTRY", "CHURCH", "PARTY"]),
+  asl("travel", "Getting around", ["CAR", "BUS", "TRAIN", "PLANE", "BICYCLE", "BOAT"]),
+  asl("things", "Things", ["BOOK", "PHONE", "COMPUTER", "CAMERA", "BOX", "BALL", "BED", "CHAIR", "TABLE", "COUCH", "DOOR", "WINDOW", "CLOTHES", "SHIRT", "SHOE", "HAT", "STORY", "ART"]),
+  asl("describing", "Describing", ["GOOD", "BAD", "BETTER", "BEST", "BIG", "SMALL", "TALL", "SHORT", "NEW", "OLD", "HOT", "COLD", "FAST", "SLOW", "EASY", "HARD", "BEAUTIFUL", "CLEAN", "DIRTY", "QUIET", "LOUD", "HEAVY", "SAME", "DIFFERENT"]),
+  asl("colours", "Colours", ["RED", "ORANGE", "YELLOW", "GREEN", "BLUE", "BLACK", "WHITE"]),
+  asl("animals", "Animals", ["ANIMAL", "DOG", "CAT", "BIRD", "FISH", "COW", "HORSE", "PIG", "DUCK"]),
+  asl("weather", "Weather and days", ["SUN", "RAIN", "SNOW", "BIRTHDAY", "CHRISTMAS"]),
+  asl("small-words", "Words that join", ["CAN", "WILL", "MUST", "SHOULD", "NOT", "AND", "BUT", "OR", "BECAUSE", "IF", "WITH", "BOTH", "MORE", "MANY", "SOME", "ALL", "EVERY", "THIS", "THAT", "FIRST", "LAST", "AGAIN"], "With these you can build your own sentences.")
+];
+
+const isl = words("ISL");
+const ISL_WORDS = [
+  isl("greetings", "Greetings", ["HELLO", "HOW ARE YOU", "THANK YOU", "GOOD MORNING", "GOOD AFTERNOON", "GOOD EVENING", "GOOD NIGHT"]),
+  isl("me-and-you", "You and me", ["I", "YOU", "HE", "SHE", "WE", "THEY"]),
+  isl("family", "Family", ["MOTHER", "FATHER", "BROTHER", "SISTER", "SON", "DAUGHTER", "HUSBAND", "WIFE", "GRANDFATHER", "GRANDMOTHER", "FAMILY"]),
+  isl("people", "People", ["MAN", "WOMAN", "BOY", "GIRL", "CHILD", "BABY", "FRIEND", "NEIGHBOUR"]),
+  isl("jobs", "Jobs", ["TEACHER", "STUDENT", "DOCTOR", "PATIENT", "POLICE", "LAWYER", "MANAGER", "WAITER", "ARTIST", "ACTOR", "SOLDIER"]),
+  isl("days", "Days", ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"]),
+  isl("time", "Time", ["TODAY", "TOMORROW", "YESTERDAY", "MORNING", "AFTERNOON", "EVENING", "NIGHT", "TIME", "HOUR", "MINUTE", "WEEK", "MONTH", "YEAR", "SUMMER", "WINTER", "MONSOON"]),
+  isl("places", "Places", ["INDIA", "CITY", "HOUSE", "SCHOOL", "UNIVERSITY", "LIBRARY", "OFFICE", "HOSPITAL", "MARKET", "SHOP", "BANK", "PARK", "RESTAURANT", "TEMPLE", "STREET", "TRAIN STATION", "BATHROOM", "BEDROOM", "KITCHEN"]),
+  isl("feelings", "Feeling and health", ["HAPPY", "SAD", "SICK", "HEALTHY", "STRONG", "WEAK", "DEAF", "BLIND"]),
+  isl("describing", "Describing", ["GOOD", "BAD", "NICE", "BEAUTIFUL", "UGLY", "BIG", "SMALL", "TALL", "SHORT", "LONG", "NEW", "OLD", "YOUNG", "FAST", "SLOW", "HOT", "COLD", "WARM", "WET", "DRY", "CLEAN", "DIRTY", "HEAVY", "LIGHT", "QUIET", "LOUD", "RICH", "POOR", "CHEAP", "EXPENSIVE"]),
+  isl("things", "Things", ["BOOK", "PEN", "PENCIL", "PAPER", "NEWSPAPER", "LETTER", "BAG", "MONEY", "MEDICINE", "KEY", "CLOCK", "GIFT", "CHAIR", "TABLE", "BED", "DOOR", "WINDOW"]),
+  isl("machines", "Machines and travel", ["PHONE", "COMPUTER", "TV", "RADIO", "CAMERA", "CAR", "BUS", "TRAIN", "PLANE", "BICYCLE", "TRUCK", "BOAT"]),
+  isl("clothes", "Clothes and more", ["SHIRT", "DRESS", "SHOE", "HAT", "BALL", "SPORT", "JOB", "PEACE", "GOD"]),
+  isl("colours", "Colours", ["RED", "ORANGE", "YELLOW", "GREEN", "BLUE", "PINK", "BROWN", "BLACK", "WHITE"]),
+  isl("animals", "Animals", ["ANIMAL", "DOG", "CAT", "COW", "HORSE", "BIRD", "FISH"])
+];
+const HAMBIR = { by: "Sarthak Hambir", license: "CC BY-SA 4.0", source: "Multimodal Indian Sign Language Dataset", page: "https://www.kaggle.com/datasets/sarthakhambir/multimodal-indian-sign-language-dataset" };
+
 export const LESSONS = {
   ASL: {
-    motion: { by: "PopSign ASL v1.0, Georgia Tech and the Deaf Professional Arts Network", license: "CC BY 4.0", url: "https://signdata.cc.gatech.edu" },
+    textSource: GRAMMAR.ASL.source,
     units: [
-      { id: "alphabet", title: "Alphabet", signs: pictures(LATIN, (l) => `Sign language ${l}.svg`, WPCLIPART, ASL_LETTERS) },
-      { id: "greetings", title: "Greetings", note: ONE_HANDED, signs: motions([["hello", "HELLO"], ["bye", "GOODBYE"], ["please", "PLEASE"], ["thankyou", "THANK YOU"], ["yes", "YES"], ["no", "NO"], ["fine", "FINE"], ["happy", "HAPPY"]]) },
-      { id: "people", title: "People", note: ONE_HANDED, signs: motions([["mom", "MOTHER"], ["dad", "FATHER"], ["grandma", "GRANDMOTHER"], ["grandpa", "GRANDFATHER"], ["boy", "BOY"], ["girl", "GIRL"]]) },
-      { id: "questions", title: "Questions", note: `Lower your eyebrows while you ask these. ${ONE_HANDED}`, signs: motions([["who", "WHO"], ["where", "WHERE"], ["why", "WHY"]]) },
-      { id: "colours", title: "Colours", note: ONE_HANDED, signs: motions([["red", "RED"], ["orange", "ORANGE"], ["yellow", "YELLOW"], ["green", "GREEN"], ["blue", "BLUE"], ["black", "BLACK"], ["white", "WHITE"]]) },
-      { id: "everyday", title: "Everyday", note: ONE_HANDED, signs: motions([["food", "FOOD"], ["drink", "DRINK"], ["water", "WATER"], ["apple", "APPLE"], ["hungry", "HUNGRY"], ["like", "LIKE"], ["home", "HOME"], ["sleep", "SLEEP"], ["cat", "CAT"], ["bird", "BIRD"], ["sun", "SUN"], ["yesterday", "YESTERDAY"], ["tomorrow", "TOMORROW"]]) }
+      { id: "alphabet", level: 1, title: "Alphabet", signs: pictures(LATIN, (l) => `Sign language ${l}.svg`, WPCLIPART, ASL_LETTERS) },
+      { id: "numbers", level: 1, title: "Numbers", note: "Hold 1 to 5 with your palm towards you. From 6 on, turn it to face the other person.", signs: motions("ASL", Array.from({ length: 11 }, (_, i) => String(i))) },
+      ...ASL_WORDS,
+      ...ASL_SENTENCES
     ],
     watch: { id: "OFlZdH2xEe8", title: "Sign language is my superpower", by: "Austin Vaday at TEDxUCLA", note: "A spoken talk about growing up deaf and finding ASL at 12. It is background on the language, not a signing lesson." },
     more: { label: "Look up more words on HandSpeak", url: "https://www.handspeak.com/" }
   },
   ISL: {
-    motion: { by: "INCLUDE, AI4Bharat", license: "CC BY 4.0", url: "https://zenodo.org/records/4010759" },
+    textSource: GRAMMAR.ISL.source,
     units: [
-      { id: "greetings", title: "Greetings", signs: motions([["hello", "HELLO"], ["how-are-you", "HOW ARE YOU"], ["thank-you", "THANK YOU"], ["good-morning", "GOOD MORNING"], ["good-night", "GOOD NIGHT"]]) },
-      { id: "people", title: "People", signs: motions([["i", "I"], ["you", "YOU"], ["mother", "MOTHER"], ["father", "FATHER"], ["brother", "BROTHER"], ["sister", "SISTER"]]) },
-      { id: "colours", title: "Colours", signs: motions([["red", "RED"], ["yellow", "YELLOW"], ["green", "GREEN"], ["blue", "BLUE"], ["black", "BLACK"], ["white", "WHITE"]]) },
-      { id: "time", title: "Time", signs: motions([["time", "TIME"], ["today", "TODAY"], ["yesterday", "YESTERDAY"], ["morning", "MORNING"], ["night", "NIGHT"]]) },
-      { id: "places", title: "Places", signs: motions([["india", "INDIA"], ["house", "HOUSE"], ["school", "SCHOOL"], ["hospital", "HOSPITAL"]]) },
-      { id: "animals", title: "Animals", signs: motions([["cat", "CAT"], ["dog", "DOG"], ["cow", "COW"], ["bird", "BIRD"]]) }
+      { id: "alphabet", level: 1, title: "Alphabet", note: "C, I, L, O, U and V use one hand. The rest use both.", signs: LATIN.map((label) => ({ label, kind: "image", src: `assets/letters/isl/${label}.webp`, ...HAMBIR })) },
+      ...ISL_WORDS,
+      ...ISL_SENTENCES.filter((unit) => unit.level < 4),
+      grammar("ISL"),
+      ...ISL_SENTENCES.filter((unit) => unit.level > 3)
     ],
-    missing: "The Indian alphabet is not here yet. No reusable set of pictures was found.",
-    more: { label: "Find the alphabet and more signs at the Indian Sign Language Research and Training Centre", url: "https://islrtc.nic.in/" }
+    missing: "Question words and most verbs are not here yet, because no reusable recordings were found. That is why the Indian sentences stay simple.",
+    more: { label: "Look up more signs at the Indian Sign Language Research and Training Centre", url: "https://islrtc.nic.in/" }
   },
   BSL: {
     units: [
-      { id: "alphabet", title: "Alphabet", note: "British letters use both hands.", signs: pictures(LATIN, bslLetters, BSL_LETTER_CREDIT) },
-      { id: "numbers", title: "Numbers", note: "Numbers differ around the UK. This is one regional set, with its lip patterns.", signs: BSL_NUMBERS },
-      { id: "words", title: "First word", signs: [{ label: "THANK YOU", kind: "image", file: "Bsl-thank-you.svg", by: "Sladen", license: "Public domain" }] }
+      { id: "alphabet", level: 1, title: "Alphabet", note: "British letters use both hands.", signs: pictures(LATIN, bslLetters, BSL_LETTER_CREDIT) },
+      { id: "numbers", level: 1, title: "Numbers", note: "Numbers differ around the UK. This is one regional set, with its lip patterns.", signs: BSL_NUMBERS },
+      { id: "words", level: 2, title: "First word", signs: [{ label: "THANK YOU", kind: "image", file: "Bsl-thank-you.svg", by: "Sladen", license: "Public domain" }] },
+      grammar("BSL")
     ],
     missing: "More British words are not here yet. Only THANK YOU had a reusable source.",
     more: { label: "Look up words in the BSL SignBank dictionary", url: "https://bslsignbank.ucl.ac.uk/" }
   },
   AUSLAN: {
     units: [
-      { id: "alphabet", title: "Alphabet", note: "Auslan shares its two-handed alphabet with British Sign Language, so these are the same pictures.", signs: pictures(LATIN, bslLetters, BSL_LETTER_CREDIT) }
+      { id: "alphabet", level: 1, title: "Alphabet", note: "Auslan shares its two-handed alphabet with British Sign Language, so these are the same pictures.", signs: pictures(LATIN, bslLetters, BSL_LETTER_CREDIT) },
+      grammar("AUSLAN")
     ],
     missing: "Auslan words are not here yet. No reusable clips were found.",
     more: { label: "Look up words in the Auslan Signbank dictionary", url: "https://auslan.org.au/" }
   },
   JSL: {
     units: [
-      { id: "alphabet", title: "Kana", printed: PRINTED.JSL, note: "Moving a kana sideways makes it voiced, so か becomes が.", signs: [
+      { id: "alphabet", level: 1, title: "Kana", printed: PRINTED.JSL, note: "Moving a kana sideways makes it voiced, so か becomes が.", signs: [
         ...KANA.map(kana),
         { label: "を", meaning: "wo", how: "Make お and move it in towards your body.", kind: "text" },
         { label: "ん", meaning: "n", how: "Trace ン in the air: your index finger sweeps down, then up to the side.", kind: "text" }
       ] },
-      { id: "people", title: "People", signs: jslClips([["私", "I, me", "JSLwatashi060411"], ["あなた", "you", "JSLanata001"], ["男", "man", "JSLotoko"], ["女", "woman", "JSLonnna"], ["父", "father", "JSLchichi06041101"]]) },
-      { id: "words", title: "Everyday words", signs: jslClips([["わかる", "understand", "JSLwakaru"], ["見る", "see", "JSLmiru001"], ["手話", "sign language", "JSLsyuwa002"], ["料理", "cooking", "JSLryouri001"], ["掃除", "cleaning", "JSLsouji"], ["山", "mountain", "JSLyama"]]) },
-      { id: "colours", title: "Colours", signs: jslClips([["赤", "red", "JSLaka001"], ["黄色", "yellow", "JSLkiiro001"], ["白", "white", "JSLshiro001"], ["黒", "black", "JSLkuro001"]]) },
-      { id: "animals", title: "Animals", signs: jslClips([["狐", "fox", "JSLkitsune001"], ["猿", "monkey", "JSLsaru001"]]) }
+      { id: "people", level: 2, title: "People", signs: jslClips([["私", "I, me", "JSLwatashi060411"], ["あなた", "you", "JSLanata001"], ["男", "man", "JSLotoko"], ["女", "woman", "JSLonnna"], ["父", "father", "JSLchichi06041101"]]) },
+      { id: "words", level: 2, title: "Everyday words", signs: jslClips([["わかる", "understand", "JSLwakaru"], ["見る", "see", "JSLmiru001"], ["手話", "sign language", "JSLsyuwa002"], ["料理", "cooking", "JSLryouri001"], ["掃除", "cleaning", "JSLsouji"], ["山", "mountain", "JSLyama"]]) },
+      { id: "colours", level: 2, title: "Colours", signs: jslClips([["赤", "red", "JSLaka001"], ["黄色", "yellow", "JSLkiiro001"], ["白", "white", "JSLshiro001"], ["黒", "black", "JSLkuro001"]]) },
+      { id: "animals", level: 2, title: "Animals", signs: jslClips([["狐", "fox", "JSLkitsune001"], ["猿", "monkey", "JSLsaru001"]]) },
+      grammar("JSL")
     ],
     textSource: { label: "Japanese manual syllabary, Wikipedia", url: "https://en.wikipedia.org/wiki/Japanese_manual_syllabary" }
   },
   LSF: {
     units: [
-      { id: "alphabet", title: "Alphabet", printed: PRINTED.LSF, signs: pictures(LATIN, (l) => `LSF Lettre${l}.jpg`, { by: "Beao", license: "CC BY-SA 3.0" }) },
-      { id: "greetings", title: "Greetings", signs: french([["Bonjour", "hello"], ["Bonsoir", "good evening"], ["Merci", "thank you"], ["S'il vous plait", "please", "S'il vous plaît"], ["Oui", "yes"], ["Non", "no"], ["Pardon", "sorry"], ["Ça va", "how are you, I'm fine"], ["Au revoir", "goodbye"]]) },
-      { id: "questions", title: "Questions", signs: french([["Quoi ?", "what?"], ["Quand ?", "when?"], ["Comment", "how?"], ["Pourquoi", "why?"], ["Comprendre", "understand"]]) },
-      { id: "people", title: "People", signs: french([["Moi", "me"], ["Nous", "we"], ["Famille", "family"], ["Enfant", "child"], ["Soeur", "sister", "Sœur"], ["Fils", "son"], ["Sourd", "deaf"], ["Entendant", "hearing"]]) },
-      { id: "colours", title: "Colours", signs: french([["Rouge", "red"], ["Bleu", "blue"], ["Vert", "green"], ["Rose", "pink"], ["Orange", "orange"], ["Noir", "black"], ["Blanc", "white"]]) },
-      { id: "everyday", title: "Everyday", signs: french([["Eau", "water"], ["Pain", "bread"], ["Pomme", "apple"], ["Fromage", "cheese"], ["Chocolat", "chocolate"], ["Chien", "dog"], ["Chat", "cat"], ["École", "school"], ["Travailler", "work"], ["Aujourd'hui", "today"], ["Demain", "tomorrow"]]) }
+      { id: "alphabet", level: 1, title: "Alphabet", printed: PRINTED.LSF, signs: pictures(LATIN, (l) => `LSF Lettre${l}.jpg`, { by: "Beao", license: "CC BY-SA 3.0" }) },
+      { id: "greetings", level: 2, title: "Greetings", signs: french([["Bonjour", "hello"], ["Bonsoir", "good evening"], ["Merci", "thank you"], ["S'il vous plait", "please", "S'il vous plaît"], ["Oui", "yes"], ["Non", "no"], ["Pardon", "sorry"], ["Ça va", "how are you, I'm fine"], ["Au revoir", "goodbye"]]) },
+      { id: "questions", level: 2, title: "Questions", signs: french([["Quoi ?", "what?"], ["Quand ?", "when?"], ["Comment", "how?"], ["Pourquoi", "why?"], ["Comprendre", "understand"]]) },
+      { id: "people", level: 2, title: "People", signs: french([["Moi", "me"], ["Nous", "we"], ["Famille", "family"], ["Enfant", "child"], ["Soeur", "sister", "Sœur"], ["Fils", "son"], ["Sourd", "deaf"], ["Entendant", "hearing"]]) },
+      { id: "colours", level: 2, title: "Colours", signs: french([["Rouge", "red"], ["Bleu", "blue"], ["Vert", "green"], ["Rose", "pink"], ["Orange", "orange"], ["Noir", "black"], ["Blanc", "white"]]) },
+      { id: "everyday", level: 2, title: "Everyday", signs: french([["Eau", "water"], ["Pain", "bread"], ["Pomme", "apple"], ["Fromage", "cheese"], ["Chocolat", "chocolate"], ["Chien", "dog"], ["Chat", "cat"], ["École", "school"], ["Travailler", "work"], ["Aujourd'hui", "today"], ["Demain", "tomorrow"]]) },
+      grammar("LSF")
     ]
   },
   DGS: {
-    units: [{ id: "alphabet", title: "Alphabet", printed: PRINTED.DGS, note: "German adds Ä, Ö, Ü and a single sign for SCH.", signs: germanLetters }],
+    units: [
+      { id: "alphabet", level: 1, title: "Alphabet", printed: PRINTED.DGS, note: "German adds Ä, Ö, Ü and a single sign for SCH.", signs: germanLetters },
+      grammar("DGS")
+    ],
     missing: "German words are not here yet. No reusable clips were found.",
     more: { label: "Look up words in the DGS-Korpus dictionary", url: "https://dw-dgs.de/" }
   },
   CSL: {
     units: [
-      { id: "alphabet", title: "Alphabet", note: "Described for your right hand. Mirror it if you sign with your left.", signs: written(CSL_LETTERS) },
-      { id: "pairs", title: "Pairs and accents", signs: written(CSL_PAIRS) }
+      { id: "alphabet", level: 1, title: "Alphabet", note: "Described for your right hand. Mirror it if you sign with your left.", signs: written(CSL_LETTERS) },
+      { id: "pairs", level: 1, title: "Pairs and accents", signs: written(CSL_PAIRS) },
+      grammar("CSL")
     ],
     textSource: { label: "the Chinese manual alphabet standard, GF 0021-2019", url: "http://www.moe.gov.cn/jyb_xwfb/moe_2082/siju/yywzxxgls/ztzl_yywzgfbz/201404/W020191101556565933988.pdf" },
     missing: "Chinese signs are in words, not pictures, and words are not here yet. No reusable media was found.",
