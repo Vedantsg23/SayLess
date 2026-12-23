@@ -24,6 +24,7 @@ SayLess watches your hands through an ordinary webcam, turns what you sign into 
 - [Quick start](#quick-start)
 - [Using the Studio](#using-the-studio)
 - [Learn to sign](#learn-to-sign)
+- [Speak in sign](#speak-in-sign)
 - [Watch a word spelled](#watch-a-word-spelled)
 - [Language packs](#language-packs)
 - [The ASL alphabet](#the-asl-alphabet)
@@ -46,7 +47,7 @@ SayLess watches your hands through an ordinary webcam, turns what you sign into 
 | | |
 | --- | --- |
 | **Letters and handshapes** | The full ASL, Indian and German alphabets, nearly all of the British one, and part of the French, Japanese and Chinese ones are read as soon as the webcam opens. |
-| **Ready-made words** | 60 words in ASL and two in ISL work with no recording. |
+| **Ready-made words** | 60 words in ASL and 53 in ISL work with no recording. |
 | **Lessons** | A Learn page teaches alphabets and words in all eight languages, with webcam practice and a quiz. |
 | **A signer that spells** | Type any word on the main page, and a 3D person fingerspells it and explains each letter. |
 | **Your own signs** | Record a moving sign a few times and train a small network on it in the browser. |
@@ -109,12 +110,12 @@ Raise **Confidence needed** if you see wrong signs, or lower it if signs are mis
 
 ![Two drawn signers show HELLO in American and THANK YOU in Indian Sign Language](assets/readme/learn.webp)
 
-**Learn** at the top of every page opens `learn.html`. Pick a language and a lesson, watch the sign, slow it down or mirror it, then copy it in front of your webcam. In ASL the camera checks the whole alphabet, including J and Z, which you draw in the air. Progress is kept in your browser.
+**Learn** at the top of every page opens `learn.html`. The path runs from the alphabet to words, phrases, sentences and whole conversations. Each sign shows its name and meaning while it is made. Slow it down or mirror it, then copy it in front of your webcam. For a sentence, the webcam goes through it one sign or letter at a time and writes down what you have signed. Quizzes ask for the meaning, or for the right order of the signs. In ASL the camera checks the whole alphabet, including J and Z, which you draw in the air. Progress is kept in your browser.
 
 | Pack | What is taught | Shown as |
 | --- | --- | --- |
-| **ASL** | Alphabet and 37 words | Pictures, and drawn signers |
-| **ISL** | 30 words and phrases | Drawn signers |
+| **ASL** | Alphabet, numbers 0 to 10, 269 words, 76 phrases and sentences, 5 conversations | Pictures, and drawn signers |
+| **ISL** | Alphabet, 177 words, 19 phrases and sentences | Pictures, and drawn signers |
 | **BSL** | Alphabet, numbers 1 to 19, THANK YOU | Pictures and video |
 | **Auslan** | Alphabet | Pictures |
 | **JSL** | 46 kana and 17 words | Pictures, animations and text |
@@ -122,9 +123,17 @@ Raise **Confidence needed** if you see wrong signs, or lower it if signs are mis
 | **DGS** | Alphabet with Ä, Ö, Ü and SCH | Pictures |
 | **CSL** | Alphabet with ZH, CH, SH, NG, Ê and Ü | Text from the official standard |
 
-The drawn signers follow the recorded movements of real signers. Signs with no reliable, reusable source are left out, and the page says which. The webcam confirms only the [handshapes](#language-packs), [letters](#alphabets-of-the-other-languages) and [ready-made words](#ready-made-words) that SayLess can read. You compare yourself with the example for the rest. A few minutes with a Deaf teacher will correct things this page cannot see.
+Every language also has a short lesson on how its sentences work, with its source. The drawn signers follow recorded movements of real people, except for six ASL signs that were drawn from a written description and say so. Signs with no reliable, reusable source are left out, and the page says which. The webcam confirms only the [handshapes](#language-packs), [letters](#alphabets-of-the-other-languages) and [ready-made words](#ready-made-words) that SayLess can read. You compare yourself with the example for the rest. A few minutes with a Deaf teacher will correct things this page cannot see.
 
-To add moving signs, see `tools/lesson-motion.py`. Everything a lesson shows is listed in `lessons.js`.
+To add moving signs, see `tools/lesson-motion.py`, then list them in `signs.js`. Words are arranged in `lessons.js`, and sentences and grammar in `sentences.js`.
+
+## Speak in sign
+
+![The drawn signer asks "Do you want coffee?" and says "I am learning to sign", with each sign named as it is made](assets/readme/speak.webp)
+
+**Speak** opens `speak.html`. Type a sentence, or say it where the browser can write down speech, and the drawn signer signs it in ASL or ISL. Each sign lights up with its meaning, and short notes explain the order: time first, question words last, the headshake for "not", the raised eyebrows for a yes or no question. Names and words with no recorded sign are spelled in ASL. In ISL they are marked as missing.
+
+`gloss-writer.js` holds the rules, and they run on your device. They cover simple English sentences. This is practice, not a professional translation, so ask a qualified interpreter when it matters.
 
 ## Watch a word spelled
 
@@ -224,18 +233,22 @@ Measured on 666 clips from ten people the network never saw, at the default 80% 
 - **SICK is often read as WHY.** The two look alike, so check it before you speak the sentence.
 - **YOU is not included**, because the source has no recordings of it. Record it under **Train Language Pack**, along with SORRY. GOOD, HOT and SCHOOL were left out because they were mixed up with other words.
 
-### ISL: 2 words
+### ISL: 53 words
 
-| Word | Recognized | Tested on |
-| --- | --- | --- |
-| THANK YOU | 86% | 21 clips |
-| HELLO | 71% | 21 clips |
+| Recognized | Words |
+| --- | --- |
+| **90% or more** | COLD, HOW ARE YOU, MOTHER, PARK, PLANE, SCHOOL, SICK, WINDOW |
+| **70% to 90%** | ALRIGHT, BICYCLE, BUS, CITY, DOOR, FAST, FATHER, HOT, HOUSE, LIBRARY, MAN, RESTAURANT, SAD, TEACHER, TEMPLE, YEAR, YESTERDAY |
+| **50% to 70%** | BABY, BAD, BANK, BROTHER, FAMILY, HAPPY, HELLO, HE/SHE, HUSBAND, INDIA, ME/MY, MONTH, NEW, THANK YOU, THEY, TIME, TRAIN, WEEK, WIFE, YOUNG |
+| **Under 50%** | CAR, DOCTOR, IT, MARKET, OLD, SLOW, WOMAN, YOU |
 
-**ISL is an early version.** Its source has 21 clips a word from only about six people, and signs differ between regions of India. Signers were told apart by recording order, because the source does not name them. The words were mostly missed for one group of clips. About 4% of other signs wrongly added a word.
+**ISL is an early version.** Both hands are read. In tests on 1,018 clips, each time with about two people left out of training, 67% of signs were read right and 14% were read as a wrong word. About 27% of signs outside the list were also read as a word. Runs of three words came out fully right 22% to 39% of the time.
+
+Expect a little less than this. The words were chosen with the same tests, and signers were told apart by recording order because the source does not name them. The shipped network was trained on everyone. Its source has only about 20 clips a word, and signs differ between regions of India. The most common mix-ups are CAR with BUS, HE/SHE with THEY, THANK YOU with HAPPY, DOCTOR with SLOW, and ME with YOU.
 
 Your own recordings are used alongside these words, and win when a sign matches both. To improve a ready-made word, record it under **Train Language Pack** and train.
 
-Words left out: GOOD MORNING in ISL was often confused with GOOD AFTERNOON. No recordings with a suitable licence were found for WATER, HELP, YES and NO in ISL. I LOVE YOU and NAMASTE work as held poses.
+Words left out: GOOD MORNING, GOOD AFTERNOON, GOOD EVENING and GOOD NIGHT in ISL were often confused with each other. So were HOSPITAL, TODAY, FRIEND, SISTER and STUDENT, or they had too few clips. No recordings with a suitable licence were found for WATER, HELP, YES and NO in ISL. I LOVE YOU and NAMASTE work as held poses.
 
 To rebuild the networks, see `tools/extract-hands.py` and `tools/train-words.js`.
 
@@ -335,6 +348,10 @@ SayLess/
 ├── studio.html, studio.css   The full-size webcam page
 ├── learn.html, learn.css     The lessons page
 ├── learn.js, lessons.js      Practice and quiz, and what is taught
+├── sentences.js              Phrases, conversations and grammar
+├── signs.js                  The recorded signs, their meaning and credits
+├── speak.html, speak.js      Type a sentence and watch it signed
+├── gloss-writer.js           English to sign order
 ├── lesson-player.js          The drawn signer in the lessons
 ├── 404.html                  Shown for addresses that do not exist
 ├── landing.js, signer.js     Scroll scenes and the 3D signer
@@ -356,7 +373,7 @@ SayLess/
 ├── storage.js                Saving, import and export
 ├── hand-model.js             The 3D hand behind the demos and artwork
 ├── sim-source.js             The simulated signer
-├── assets/                   Pictures, README art, lesson movements and ready-made models
+├── assets/                   Pictures, README art, sign movements and ready-made models
 ├── api/                      The sentence service on Vercel
 ├── backend/                  The sentence service, run locally
 ├── tools/                    Model training and README art
@@ -414,6 +431,13 @@ The other alphabets were trained on hand positions from these sources. No pictur
 - **DGS, LSF, JSL and CSL:** [Complete Manual Alphabet for German Sign Language](https://www.kaggle.com/datasets/schauerstoff/complete-manual-alphabet-for-german-sign-language) by schauerstoff, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), and [German Sign Language Alphabet](https://www.kaggle.com/datasets/moritzkronberger/german-sign-language) by Moritz Kronberger, CC0. These four model files are shared under CC BY-SA 4.0.
 - **Used only to test ISL:** [Multimodal Indian Sign Language Dataset](https://www.kaggle.com/datasets/sarthakhambir/multimodal-indian-sign-language-dataset) by Sarthak Hambir and [Indian Sign Language Hand Landmarks](https://www.kaggle.com/datasets/eraakash/indian-sign-language-hand-landmarks-dataset) by eraakash, both CC BY-SA 4.0.
 
-Lesson pictures and clips are credited beside each sign and stay under their own licenses. The drawn signers follow hand and arm positions from [PopSign ASL v1.0](https://signdata.cc.gatech.edu) and [INCLUDE](https://zenodo.org/records/4010759), both CC BY 4.0. Again, no video is included.
+Lesson pictures and clips are credited beside each sign and stay under their own licenses. The drawn signers follow hand and arm positions from these sources. Again, no video is included.
+
+- [PopSign ASL v1.0 and v2.1](https://signdata.cc.gatech.edu), CC BY 4.0, as above.
+- [SignMatic ASL Keypoint Dataset](https://github.com/joeElieSarkis/signmatic-asl-realtime-recognition) by Joe Elie Sarkis and Ali Mohamad Yaghi, CC BY 4.0.
+- [Sign Language Mocap Archive](https://doi.org/10.5281/zenodo.24378054) by Studio Galt, CC0. Its signer is hearing.
+- [INCLUDE](https://zenodo.org/records/4010759), CC BY 4.0, as above.
+
+The Indian alphabet pictures come from the [Multimodal Indian Sign Language Dataset](https://www.kaggle.com/datasets/sarthakhambir/multimodal-indian-sign-language-dataset) by Sarthak Hambir, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), resized.
 
 The code is under the [MIT](LICENSE) license, and the model files under the licenses named above.

@@ -19,6 +19,24 @@ export const LETTER_MODELS = {
   CSL: "assets/models/csl-letters.json"
 };
 
+const LATIN = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"];
+const without = (letters) => LATIN.filter((l) => !letters.includes(l));
+/** What each file can read, so that a page can tell before it has downloaded one. */
+export const KNOWN_LETTERS = {
+  ASL: LATIN,
+  ISL: [...LATIN, ..."3456789"],
+  BSL: without("J"),
+  AUSLAN: without("J"),
+  DGS: [...LATIN, "SCH"],
+  LSF: without("FGHPQTX"),
+  JSL: [..."あいうえおかけさたなにぬひまむめやらるれわ"],
+  CSL: without("EFPQSTUZ")
+};
+/** The alphabets in which J and Z are drawn. Everywhere else every letter is held. */
+const DRAWS = ["ASL", "DGS", "LSF"];
+export const knowsLetter = (code, label) => Boolean(KNOWN_LETTERS[code]?.includes(label));
+export const drawsLetter = (code, label) => DRAWS.includes(code) && MOVING_LETTERS.includes(label);
+
 /** Letters that are drawn in the air where an alphabet draws any. Holding their handshape is not enough. */
 export const MOVING_LETTERS = ["J", "Z"];
 /** What the shape network answers for a hand that is between letters. */

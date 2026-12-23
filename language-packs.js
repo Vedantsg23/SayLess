@@ -42,7 +42,7 @@ export const BUILT_IN_PACKS = [
     words: [
       "NAMASTE", "HELLO", "THANK YOU", "WATER", "HELP", "YES", "NO", "GOOD MORNING", "ALRIGHT", "BABY",
       "BAD", "BANK", "BICYCLE", "BROTHER", "BUS", "CAR", "CITY", "COLD", "DOCTOR", "DOOR", "FAMILY", "FAST",
-      "FATHER", "HAPPY", "HE/SHE", "HOT", "HOUSE", "HOW ARE YOU", "HUSBAND", "ME", "INDIA", "IT",
+      "FATHER", "HAPPY", "HE/SHE", "HOT", "HOUSE", "HOW ARE YOU", "HUSBAND", "ME/MY", "INDIA", "IT",
       "LIBRARY", "MAN", "MARKET", "MONTH", "MOTHER", "NEW", "OLD", "PARK", "PLANE", "RESTAURANT", "SAD", "SCHOOL",
       "SICK", "SLOW", "TEACHER", "TEMPLE", "THEY", "TIME", "TRAIN", "WEEK", "WIFE", "WINDOW", "WOMAN", "YEAR",
       "YESTERDAY", "YOU", "YOUNG"

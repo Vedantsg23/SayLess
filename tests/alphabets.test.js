@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { positionVector } from "../features.js";
 import { cleanGloss } from "../gloss-translator.js";
 import { BUILT_IN_PACKS } from "../language-packs.js";
-import { LETTER_MODELS, LetterReader } from "../letter-model.js";
+import { drawsLetter, KNOWN_LETTERS, LETTER_MODELS, LetterReader } from "../letter-model.js";
 import { StrokeDecoder } from "../letter-motion.js";
 import { classifyStatic, PoseKNN } from "../static-classifier.js";
 import { areTogether, TwoHandReader } from "../two-hand-model.js";
@@ -39,13 +39,12 @@ test("every language has an alphabet file", () => {
   for (const path of Object.values(LETTER_MODELS)) assert.ok(existsSync(new URL(`../${path}`, import.meta.url)), path);
 });
 
-test("the Indian and German alphabets are complete, and the British one lacks only J", () => {
-  const latin = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"];
-  const missing = (code) => latin.filter((l) => !readers[code].labels.includes(l));
-  assert.deepEqual(missing("ISL"), []);
-  assert.deepEqual(missing("DGS"), []);
-  assert.deepEqual(missing("BSL"), ["J"]);
-  for (const n of "3456789") assert.ok(readers.ISL.labels.includes(n), n);
+test("the lists of known letters match what the files read", () => {
+  for (const [code, letters] of Object.entries(KNOWN_LETTERS)) {
+    const drawn = readers[code].drawn.filter((l) => !readers[code].labels.includes(l));
+    assert.deepEqual([...readers[code].labels, ...drawn].filter(Boolean).sort(), [...letters].sort(), code);
+    for (const l of ["J", "Z"]) assert.equal(drawsLetter(code, l), readers[code].drawn.includes(l), `${code} ${l}`);
+  }
 });
 
 for (const code of ["ISL", "BSL", "DGS"]) {

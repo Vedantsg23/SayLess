@@ -12,8 +12,7 @@
 //
 // INPUT=one-hand follows the signing hand and where it is next to the face,
 // which needs the face positions extract-hands.py writes. INPUT=two-hand adds the
-// other hand. DROP=WORD,WORD leaves
-// words out, and keeps them as signs to ignore.
+// other hand. DROP=WORD,WORD leaves words out, and keeps them as signs to ignore.
 //
 // The shipped files were made with:
 //   ASL  INPUT=one-hand NETWORK=motion OTHER=8 WORD=8 PARTS=2 GAINS=1.6
@@ -21,8 +20,10 @@
 //        START_FROM the first file. ME was renamed ME/MY afterwards. Words with
 //        few clips or many mix-ups were left out with DROP, and the clips of GOOD
 //        were removed, because it looks like THANK YOU.
-//   ISL  EPOCHS=8 OTHER=4 WORD=24 START_FROM=asl.json, --final. Clips carry a
-//        "fold" number per signer, and FOLD=0 to 4 leaves one out to measure.
+//   ISL  INPUT=two-hand NETWORK=motion OTHER=4 WORD=22 PARTS=2 EPOCHS=9 GAINS=1.2
+//        THRESHOLDS=0.8 START_FROM=asl.json, --final. Clips carry a "fold" number
+//        per signer, and FOLD leaves one group out to measure. ME was renamed
+//        ME/MY afterwards. Mixed-up words were left out as for ASL.
 // The optional TFJS_FROM is a package.json next to an installed tfjs-node.
 
 import { readFileSync, writeFileSync } from "node:fs";
