@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Speak in sign: SayLess</title>
+  <meta name="description" content="Type a sentence and watch it signed, with every sign named and explained as it is made.">
+  <meta name="theme-color" content="#e9f6fe">
+  <link rel="canonical" href="https://sayless-jet.vercel.app/speak.html">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="SayLess">
+  <meta property="og:title" content="Speak in sign with SayLess">
+  <meta property="og:description" content="Type a sentence and watch it signed, with every sign named and explained as it is made.">
+  <meta property="og:url" content="https://sayless-jet.vercel.app/speak.html">
+  <meta property="og:image" content="https://sayless-jet.vercel.app/assets/share.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="A 3D person fingerspelling in front of the word SayLess">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@400;500;600&family=Instrument+Sans:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="learn.css">
+  <script type="module" src="speak.js"></script>
+</head>
+<body class="learn-page light" data-tone="light">
+  <a class="skip" href="#text">Skip to the text box</a>
+
+  <header class="learn-nav">
+    <a class="learn-brand" href="index.html" aria-label="SayLess, home">SayLess</a>
+    <nav aria-label="Main">
+      <a href="index.html">Home</a>
+      <a href="studio.html" data-studio>Studio</a>
+      <a href="learn.html" data-learn>Learn</a>
+      <a href="speak.html" aria-current="page">Speak</a>
+    </nav>
+  </header>
+
+  <main>
+    <div class="learn-head">
+      <h1>Speak in sign</h1>
+      <p>Type what you want to say. Watch it signed, then sign it yourself.</p>
+    </div>
+
+    <form class="say" id="say">
+      <div class="say-languages" id="languages" role="group" aria-label="Sign language"></div>
+      <label class="sr" for="text">Your sentence, in English</label>
+      <textarea id="text" rows="1" maxlength="200" placeholder="Where is the bathroom?" enterkeyhint="go" autocomplete="off"></textarea>
+      <div class="row">
+        <button class="button solid" type="submit">Sign it</button>
+        <button class="button" id="listen" type="button" aria-pressed="false" hidden>Use microphone</button>
+        <span class="say-status" id="say-status" role="status"></span>
+      </div>
+    </form>
+
+    <section class="spoken" id="spoken" aria-label="Your sentence in sign" hidden>
+      <div class="demo" id="demo">
+        <canvas id="figure" role="img"></canvas>
+        <p class="caption" id="caption" hidden></p>
+        <span class="corners" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <div class="demo-tools">
+          <button type="button" id="play" aria-pressed="false">Pause</button>
+          <button type="button" id="slow" aria-pressed="false">Slow</button>
+          <button type="button" id="mirror" aria-pressed="false">Mirror</button>
+        </div>
+      </div>
+      <div class="spoken-text">
+        <div id="sentences"></div>
+        <ul class="gaps" id="left-out"></ul>
+        <div class="row">
+          <a class="button" id="studio-link" href="studio.html" data-studio>Sign it to your webcam</a>
+          <button class="button" id="share" type="button">Copy link</button>
+        </div>
+        <p class="credit" id="credit"></p>
+      </div>
+    </section>
+
+    <div>
+      <h2 class="tiles-title">Try one of these</h2>
+      <div class="samples" id="samples" role="group" aria-label="Sentences to try"></div>
+    </div>
+
+    <p class="unit-note">SayLess follows a small set of grammar rules, so treat this as practice, not as a professional translation. For medical, legal or other important matters, ask for a qualified interpreter.</p>
+  </main>
+
+  <footer class="learn-footer">
+    <div>
+      <h2>Learn it by heart</h2>
+      <p>Go from the alphabet to whole conversations, one short lesson at a time.</p>
+      <div class="row"><a class="button solid" href="learn.html" data-learn>Start learning</a><a class="button" href="studio.html" data-studio>Open the Studio</a></div>
+    </div>
+    <img src="assets/scenes/signer.webp" alt="" loading="lazy">
+    <div class="footer-row"><span>SayLess</span><span>What you type stays on your device</span><a href="https://github.com/Vedantsg23/SayLess">Code on GitHub</a></div>
+  </footer>
+</body>
+</html>

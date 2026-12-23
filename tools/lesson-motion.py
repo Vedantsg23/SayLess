@@ -1,20 +1,21 @@
 """Turns sign videos into the moving figures shown on the Learn page.
 
   pip install mediapipe numpy
-  python tools/lesson-motion.py clips.tsv assets/lessons/asl.json "credit line" hand_landmarker.task pose_landmarker_full.task
+  python tools/lesson-motion.py clips.tsv assets/signs/asl hand_landmarker.task pose_landmarker_full.task
 
 Needs ffmpeg. Each line of clips.tsv holds a sign id and a video path separated
-by a tab. Every clip needs one signer facing the camera with both shoulders in
+by a tab. Each sign becomes one file, named after its id, and signs.js says which
+word it stands for and whom to credit. Every clip needs one signer facing the camera with both shoulders in
 view. Only hand, arm and head positions are kept, never the picture. Left-handed
 signers are mirrored so that every lesson shows a right-handed signer. Watch the
 result of each clip before publishing it: tracking can fail when hands overlap.
 
 Output, in units of 1/200 of the signer's shoulder width from the middle of the
 shoulders, with x to the viewer's right and y down:
-  signs.<id>.body    per frame: shoulders, elbows, wrists as x, y, signing side first, then nose
-  signs.<id>.main    per frame: 21 points of the signing hand as x, y, z, or 0
-  signs.<id>.other   the same for the other hand, left out when it never shows
-  signs.<id>.face    half the width of the head
+  body    per frame: shoulders, elbows, wrists as x, y, signing side first, then nose
+  main    per frame: 21 points of the signing hand as x, y, z, or 0
+  other   the same for the other hand, left out when it never shows
+  face    half the width of the head
 """
 import json
 import os
@@ -169,11 +170,13 @@ def convert(job):
 
 
 if __name__ == "__main__":
-    clips, target, credit, hand_file, pose_file = sys.argv[1:]
+    clips, target, hand_file, pose_file = sys.argv[1:]
     with open(clips, encoding="utf8") as rows:
         jobs = [(*row.rstrip("\n").split("\t"), hand_file, pose_file) for row in rows if row.strip()]
     with ProcessPoolExecutor(os.cpu_count()) as pool:
         signs = dict(pool.map(convert, jobs))
-    with open(target, "w", encoding="utf8") as file:
-        json.dump({"credit": credit, "fps": FPS, "units": UNITS, "signs": signs}, file, separators=(",", ":"))
-    print(f"{len(signs)} signs, {os.path.getsize(target) // 1024} KB")
+    os.makedirs(target, exist_ok=True)
+    for sign, moves in signs.items():
+        with open(os.path.join(target, f"{sign}.json"), "w", encoding="utf8") as file:
+            json.dump(moves, file, separators=(",", ":"))
+    print(f"{len(signs)} signs in {target}")
