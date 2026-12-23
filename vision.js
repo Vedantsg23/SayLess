@@ -12,6 +12,8 @@ const HAND_MODEL = `${MODELS}/hand_landmarker/hand_landmarker/float16/1/hand_lan
 const POSE_MODEL = `${MODELS}/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task`;
 const FACE_MODEL = `${MODELS}/face_landmarker/face_landmarker/float16/1/face_landmarker.task`;
 
+const FINDER_MODEL = `${MODELS}/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite`;
+
 const OTHER = { Left: "Right", Right: "Left" };
 
 /**
@@ -37,6 +39,13 @@ export function assignHands(result, aspect) {
   return hands;
 }
 
+/** Middle and width of the largest face, in image heights like the hands. */
+export function findFace({ detections }, { videoWidth, videoHeight }) {
+  const box = detections.map((d) => d.boundingBox).sort((a, b) => b.width - a.width)[0];
+  if (!box) return null;
+  return { x: (box.originX + box.width / 2) / videoHeight, y: (box.originY + box.height / 2) / videoHeight, width: box.width / videoHeight };
+}
+
 export class HandTracker {
   constructor() {
     this.library = null;
@@ -44,6 +53,8 @@ export class HandTracker {
     this.hand = null;
     this.pose = null;
     this.face = null;
+    this.finder = null;
+    this.lastFace = null;
     this.nonManualOn = false;
     this.lastNonManual = null;
     this.frameCount = 0;
@@ -61,6 +72,12 @@ export class HandTracker {
     this.hand = await this.create(this.library.HandLandmarker, HAND_MODEL, {
       numHands: 2, minHandDetectionConfidence: 0.5, minHandPresenceConfidence: 0.5, minTrackingConfidence: 0.5
     });
+  }
+
+  /** Finds where the face is, which the ready-made ASL words need. Loads once. */
+  async loadFaceFinder() {
+    if (!this.library || this.finder) return;
+    this.finder = await this.create(this.library.FaceDetector, FINDER_MODEL, {});
   }
 
   async create(Task, modelAssetPath, options) {
@@ -92,6 +109,8 @@ export class HandTracker {
     const aspect = video.videoWidth / video.videoHeight;
     const hands = assignHands(this.hand.detectForVideo(video, time), aspect);
 
+    if (this.finder && this.frameCount % 3 === 0) this.lastFace = findFace(this.finder.detectForVideo(video, time), video);
+
     // The face and body move slowly next to the hands, so every third frame is enough.
     if (this.nonManualOn && this.pose && this.face && this.frameCount % 3 === 0) {
       const scale = (points) => points?.map((p) => ({ x: p.x * aspect, y: p.y, z: p.z * aspect }));
@@ -103,7 +122,7 @@ export class HandTracker {
         blendshapes: face.faceBlendshapes[0]?.categories
       });
     }
-    return { time, aspect, hands, nonManual: this.nonManualOn ? this.lastNonManual : null };
+    return { time, aspect, hands, face: this.finder ? this.lastFace : null, nonManual: this.nonManualOn ? this.lastNonManual : null };
   }
 }
 

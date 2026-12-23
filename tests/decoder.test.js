@@ -40,6 +40,18 @@ test("a word needs five agreeing predictions, then waits 1.5 seconds", () => {
   assert.ok(commits[1] - commits[0] >= 1500);
 });
 
+test("a different word can follow sooner than the same word again", () => {
+  const d = new DynamicDecoder({ ignore: "(NO SIGN)" });
+  const labels = ["WANT", "WATER", "(NO SIGN)"];
+  const commits = [];
+  for (let t = 0; t < 1400; t += 66) {
+    const { commit } = d.push(t < 400 ? [0.95, 0, 0.05] : [0, 0.95, 0.05], labels, 0.8, t);
+    if (commit) commits.push([commit, t]);
+  }
+  assert.deepEqual(commits.map(([word]) => word), ["WANT", "WATER"]);
+  assert.ok(commits[1][1] - commits[0][1] >= 700 && commits[1][1] - commits[0][1] < 1000);
+});
+
 test("the background class is never spoken and one spike is not enough", () => {
   const d = new DynamicDecoder({ ignore: "(NO SIGN)" });
   const labels = ["HELLO", "(NO SIGN)"];
@@ -58,4 +70,18 @@ test("the motion gate opens on movement and settles after it ends", () => {
   assert.equal(g.moving, true);
   for (let t = 1043; t < 2200; t += 33) g.push(0, t);
   assert.equal(g.moving, false);
+});
+
+test("a hold survives shaky confidence but never starts from it", () => {
+  const shaky = (first) => {
+    const hold = new HoldDecoder();
+    const commits = [];
+    for (let i = 0; i < 40; i++) {
+      const { commit } = hold.push({ label: "D", confidence: i ? 0.6 : first }, 0.8, i * 33);
+      if (commit) commits.push(commit);
+    }
+    return commits;
+  };
+  assert.deepEqual(shaky(0.9), ["D"]);
+  assert.deepEqual(shaky(0.7), []);
 });

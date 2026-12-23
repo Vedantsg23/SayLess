@@ -5,11 +5,13 @@ import { DynamicDecoder, HoldDecoder, MotionGate } from "./decoder.js";
 import { FrameResampler, motionEnergy, POSITION_VALUES, SlidingWindow } from "./features.js";
 import { BUILT_IN_PACKS } from "./language-packs.js";
 import { FigurePlayer } from "./lesson-player.js";
+import { loadLetters, MOVING_LETTERS } from "./letter-model.js";
 import { LESSONS, LICENSES, mediaUrl, sourcePage } from "./lessons.js";
 import { BACKGROUND, BUILT_IN_WORDS, SignModels } from "./lstm-model.js";
 import { drawSkeleton, fitCanvas, SIDE_COLORS } from "./overlay.js";
 import { classifyStatic, PoseKNN } from "./static-classifier.js";
 import { HandTracker } from "./vision.js";
+import { handPlaces } from "./word-input.js";
 
 const $ = (id) => document.getElementById(id);
 const make = (tag, props = {}, ...children) => {
@@ -27,7 +29,7 @@ const STORE = "sayless-learn";
 /* ---------- State and progress ---------- */
 
 const packs = BUILT_IN_PACKS.filter((pack) => LESSONS[pack.code]);
-const state = { pack: null, unit: null, index: 0, quiz: null, camera: false, frame: null, matched: false };
+const state = { pack: null, unit: null, index: 0, quiz: null, camera: false, frame: null, matched: false, letters: null };
 const sign = () => state.unit.signs[state.index];
 const lesson = () => LESSONS[state.pack.code];
 
@@ -270,8 +272,13 @@ const gate = new MotionGate();
 const hold = new HoldDecoder();
 const words = new DynamicDecoder({ ignore: BACKGROUND });
 
-const readsPose = (item) => Object.values(state.pack.staticSigns).includes(item.label);
-const readsWord = (item) => Boolean(BUILT_IN_WORDS[state.pack.code]?.includes(item.label));
+/** Lesson titles that the ready-made words file under a shorter name. */
+const READ_AS = { MOTHER: "MOM", FATHER: "DAD", GOODBYE: "BYE" };
+const wordFor = (item) => READ_AS[item.label] ?? item.label;
+// The trained alphabet knows every letter, but J and Z are drawn and never held.
+const readsPose = (item) => Object.values(state.pack.staticSigns).includes(item.label)
+  || Boolean(state.letters?.labels.includes(item.label) && !MOVING_LETTERS.includes(item.label));
+const readsWord = (item) => Boolean(BUILT_IN_WORDS[state.pack.code]?.includes(wordFor(item)));
 
 function resetPractice() {
   state.matched = false;
@@ -347,7 +354,18 @@ function stopCamera(message = "Your webcam shows you next to the sign. The video
 async function loadWords() {
   if (!state.camera) return;
   const { code } = state.pack;
+  state.letters = null;
+  try {
+    const letters = await loadLetters(code);
+    if (code !== state.pack.code) return;
+    state.letters = letters;
+    if (letters && !state.matched) showHint();
+  } catch (error) {
+    // The easier letters are still checked by the handshape rules.
+    console.error(error);
+  }
   if (!BUILT_IN_WORDS[code]) return;
+  tracker.loadFaceFinder().catch((error) => console.warn("Words are checked without the face:", error));
   try {
     await models.loadBuiltIn(code);
   } catch (error) {
@@ -366,7 +384,7 @@ function watch(now) {
   try {
     const frame = tracker.detect(video, now);
     drawHands(frame);
-    for (const vector of resampler.push(frame)) check(vector, frame);
+    for (const tick of resampler.ticks(frame)) check(tick.vector, frame, handPlaces(tick));
   } catch (error) {
     console.error(error);
     stopCamera(`Tracking stopped. ${error.message}`);
@@ -384,14 +402,14 @@ function drawHands(frame) {
 }
 
 /** Runs 30 times a second and only looks for the sign being practised. */
-async function check(vector, frame) {
+async function check(vector, frame, place) {
   const item = sign();
-  recent.push(vector);
+  recent.push(vector, place);
   const moving = gate.push(motionEnergy(vector), frame.time);
   if (state.matched || state.quiz) return;
 
   if (readsPose(item)) {
-    const reading = moving ? null : classifyStatic(frame.hands, vector.subarray(0, POSITION_VALUES), state.pack, poses);
+    const reading = moving ? null : classifyStatic(frame.hands, vector.subarray(0, POSITION_VALUES), state.pack, poses, state.letters);
     const right = reading?.label === item.label;
     const { progress, commit } = hold.push(right ? reading : null, THRESHOLD, frame.time);
     $("hold").style.transform = `scaleX(${progress})`;
@@ -400,11 +418,11 @@ async function check(vector, frame) {
     else if (right) setText("feedback", reading.confidence >= THRESHOLD ? `That looks like ${item.label}. Hold it.` : `Close. Make ${item.label} a little clearer.`);
     else if (reading?.confidence >= THRESHOLD) setText("feedback", `That looks like ${reading.label}. Try ${item.label} again.`);
   }
-  if (readsWord(item) && moving && recent.full && recent.coverage >= 0.5 && models.canRead(state.pack.code)) {
-    const reading = await models.predict(state.pack.code, recent.flatten());
+  if (readsWord(item) && moving && recent.full && models.canRead(state.pack.code) && models.seesEnough(state.pack.code, recent)) {
+    const reading = await models.predict(state.pack.code, recent);
     if (!reading || item !== sign() || state.matched || state.quiz || !state.camera) return;
     const { commit } = words.push(reading.probabilities, reading.labels, THRESHOLD, frame.time);
-    if (commit === item.label) match();
+    if (commit === wordFor(item)) match();
     else if (commit) setText("feedback", `That looked like ${commit}. Watch ${item.label} again and copy the movement.`);
   }
 }
