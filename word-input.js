@@ -42,10 +42,16 @@ export function signingSide(frames) {
   const score = [0, 0];
   for (const frame of frames) {
     for (const s of [0, 1]) {
-      if (hasHand(frame, 0, s)) score[s] += 0.02 + motionEnergy(frame, s);
+      if (hasHand(frame, 0, s)) score[s] += 0.002 + motionEnergy(frame, s);
     }
   }
   return score[0] > score[1] ? 0 : 1;
+}
+
+/** Share of frames in which the signing hand was seen. A resting hand does not count. */
+export function signingCoverage(frames) {
+  const side = signingSide(frames);
+  return frames.filter((frame) => hasHand(frame, 0, side)).length / WINDOW_FRAMES;
 }
 
 /** Network input for 30 frame vectors. `places` holds handPlaces() for each. */

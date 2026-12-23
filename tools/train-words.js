@@ -27,7 +27,7 @@ import { FRAME_VALUES, FrameResampler, HAND_VALUES, hasHand, MANUAL_VALUES, moti
 import { BACKGROUND, buildModel, selectFeatures, sharpen } from "../lstm-model.js";
 import { fromBase64, toBase64 } from "../storage.js";
 import { assignHands } from "../vision.js";
-import { handPlaces, PLACE_VALUES, WORD_COVERAGE, WORD_VALUES, wordInput } from "../word-input.js";
+import { handPlaces, PLACE_VALUES, signingCoverage, WORD_COVERAGE, WORD_VALUES, wordInput } from "../word-input.js";
 
 const tf = createRequire(process.env.TFJS_FROM ?? import.meta.url)("@tensorflow/tfjs-node");
 const [input, code, output, ...flags] = process.argv.slice(2);
@@ -39,7 +39,7 @@ const UNITS = (process.env.UNITS ?? "64,32").split(",").map(Number);
 // Raises scores to a power, so that a sure reading of many words can pass 80%.
 const GAINS = (process.env.GAINS ?? "1").split(",").map(Number);
 const DROP = new Set((process.env.DROP ?? "").split(",").filter(Boolean));
-const COVERAGE = ONE_HAND ? WORD_COVERAGE : 0.5;
+const seesEnough = (frames) => (ONE_HAND ? signingCoverage(frames) >= WORD_COVERAGE : frames.filter((f) => hasHand(f)).length >= WINDOW_FRAMES * 0.5);
 const WIDTH = ONE_HAND ? WORD_VALUES : MANUAL_VALUES;
 const THRESHOLDS = (process.env.THRESHOLDS ?? "0.8,0.9,0.95").split(",").map(Number);
 // Other signs that never appear in training, to measure false alarms fairly.
@@ -59,6 +59,7 @@ function steps(clip, mirror, { speed = 1, tilt = 0, second = null } = {}) {
   const [cos, sin] = [Math.cos(tilt), Math.sin(tilt)];
   const turn = (x, y, z) => ({ x: x * cos - (y * sin) / clip.aspect, y: x * clip.aspect * sin + y * cos, z });
   const resampler = new FrameResampler();
+  const middle = (clip.faces?.find(Boolean)?.[0] ?? 0.5) * clip.aspect;
   const out = [];
   clip.frames.forEach(([time, found], n) => {
     const result = {
@@ -66,9 +67,9 @@ function steps(clip, mirror, { speed = 1, tilt = 0, second = null } = {}) {
       handedness: found.map(([side, score]) => [{ categoryName: mirror ? (side === "Left" ? "Right" : "Left") : side, score }])
     };
     const hands = assignHands(result, clip.aspect);
-    if (second) second(hands);
     const at = clip.faces?.[n] && turn(mirror ? 1 - clip.faces[n][0] : clip.faces[n][0], clip.faces[n][1], 0);
     const face = at ? { x: at.x * clip.aspect, y: at.y, width: clip.faces[n][2] * clip.aspect } : null;
+    if (second) second(hands, middle);
     for (const tick of resampler.ticks({ time: time / speed + 1, hands, face, nonManual: null })) out.push({ vector: tick.vector, place: handPlaces(tick) });
   });
   return out;
@@ -81,7 +82,6 @@ const encode = (list) => {
   frames.forEach((f, i) => out.set(f, i * FRAME_VALUES));
   return selectFeatures(out, MANUAL_VALUES);
 };
-const coverage = (frames) => frames.filter((f) => hasHand(f.vector)).length / WINDOW_FRAMES;
 
 /** Windows of one clip with their labels, as the studio would see them. */
 function windows(clip, target, count) {
@@ -104,7 +104,7 @@ function windows(clip, target, count) {
           : first + (last - first) * (0.25 + random() * 0.5));
       const start = Math.max(0, Math.min(v.length - WINDOW_FRAMES, middle - WINDOW_FRAMES / 2));
       const frames = v.slice(start, start + WINDOW_FRAMES);
-      if (coverage(frames) >= COVERAGE) out.push({ x: encode(frames), label: target });
+      if (seesEnough(frames.map((f) => f.vector))) out.push({ x: encode(frames), label: target });
     }
   }
   return out;
@@ -123,7 +123,7 @@ async function play(model, labels, clip, threshold, cache) {
     v.forEach((f, i) => {
       window.push(f.vector, f.place);
       const moving = gate.push(motionEnergy(f.vector), i * 33.3);
-      if (moving && window.full && window.coverage >= COVERAGE && i % 2 === 0) {
+      if (moving && window.full && seesEnough(window.frames) && i % 2 === 0) {
         seen.push({ time: i * 33.3, x: encode(window.frames.map((vector, k) => ({ vector, place: window.places[k] }))) });
       }
     });
@@ -163,6 +163,7 @@ async function evaluate(model, labels, clips, name) {
       const sum = (list, key) => list.reduce((t, r) => t + r[key], 0);
       const others = Object.entries(rows).filter(([k]) => !labels.includes(k)).map(([, r]) => r);
       console.log(`${name}, gain ${gain}, threshold ${threshold}: right ${Math.round(100 * sum(words, "right") / sum(words, "clips"))}% wrong ${Math.round(100 * sum(words, "wrong") / sum(words, "clips"))}%, other signs read as a word ${Math.round(100 * sum(others, "wrong") / Math.max(1, sum(others, "clips")))}%`);
+      console.log(Object.entries(rows).map(([k, r]) => `${k} ${r.right}/${r.wrong}/${r.clips}${Object.keys(r.confusions).length ? ` (${Object.entries(r.confusions).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([a, n]) => `${a.split(">")[1]} ${n}`).join(", ")})` : ""}`).sort().join("; "));
       continue;
     }
     const words = Object.entries(rows).filter(([k]) => labels.includes(k)).map(([, r]) => r);
@@ -177,10 +178,9 @@ async function evaluate(model, labels, clips, name) {
 }
 
 /** A second hand doing the same as the first, or resting low, as when signing with both. */
-const mirrorHand = (hands) => {
+const mirrorHand = (hands, middle) => {
   const [side, other] = hands.Right ? ["Right", "Left"] : ["Left", "Right"];
   if (!hands[side] || hands[other]) return;
-  const middle = side === "Right" ? 0.25 : 0.5;
   hands[other] = { ...hands[side], side: other, points: hands[side].points.map((p) => ({ x: middle * 2 - p.x, y: p.y, z: p.z })) };
 };
 const restHand = (hands) => {
@@ -284,6 +284,7 @@ async function fit(clips, labels) {
   }
   const batch = 192;
   model.compile({ optimizer: tf.train.adam(0.001), loss: "categoricalCrossentropy", metrics: ["accuracy"] });
+  if (!EPOCHS) return model;
   const weight = counts.map((n) => Math.sqrt(items.length / labels.length / n));
   for (let epoch = 0; epoch < EPOCHS; epoch++) {
     model.optimizer.learningRate = 0.003 * (0.5 + 0.5 * Math.cos((Math.PI * epoch) / EPOCHS)) + 0.00005;

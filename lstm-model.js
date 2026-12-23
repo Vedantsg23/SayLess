@@ -4,7 +4,7 @@
 
 import { FRAME_VALUES, MANUAL_VALUES, POSITION_VALUES, WINDOW_FRAMES, motionEnergy } from "./features.js";
 import { fromBase64 } from "./storage.js";
-import { WORD_COVERAGE, WORD_VALUES, wordInput } from "./word-input.js";
+import { signingCoverage, WORD_COVERAGE, WORD_VALUES, wordInput } from "./word-input.js";
 
 const TFJS_URL = "https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js";
 
@@ -248,9 +248,10 @@ export class SignModels {
     return this.loaded.has(code) || this.builtIn.has(code);
   }
 
-  /** Share of the window a hand must be in view for. */
-  coverageNeeded(code) {
-    return this.builtIn.get(code)?.meta.oneHand && !this.loaded.has(code) ? WORD_COVERAGE : 0.5;
+  /** True when a hand was in view for long enough to be read. */
+  seesEnough(code, window) {
+    if (this.builtIn.get(code)?.meta.oneHand && !this.loaded.has(code)) return signingCoverage(window.frames) >= WORD_COVERAGE;
+    return window.coverage >= 0.5;
   }
 
   meta(code) {
