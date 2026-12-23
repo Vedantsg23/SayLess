@@ -344,7 +344,7 @@ function readStrokes(frame) {
 }
 
 async function readDynamic(time) {
-  const tooFew = slidingWindow.coverage < models.coverageNeeded(state.pack.code);
+  const tooFew = !models.seesEnough(state.pack.code, slidingWindow);
   if (!slidingWindow.full || tooFew) {
     showReading("dynamic", tooFew ? "No hand" : "Filling window", "Needs 30 frames with a hand in view", 0);
     return;
