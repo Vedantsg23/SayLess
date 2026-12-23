@@ -24,6 +24,7 @@ SayLess watches your hands through an ordinary webcam, turns what you sign into 
 - [Quick start](#quick-start)
 - [Using the Studio](#using-the-studio)
 - [Learn to sign](#learn-to-sign)
+- [Speak in sign](#speak-in-sign)
 - [Watch a word spelled](#watch-a-word-spelled)
 - [Language packs](#language-packs)
 - [The ASL alphabet](#the-asl-alphabet)
@@ -108,12 +109,12 @@ Raise **Confidence needed** if you see wrong signs, or lower it if signs are mis
 
 ![Two drawn signers show HELLO in American and THANK YOU in Indian Sign Language](assets/readme/learn.webp)
 
-**Learn** at the top of every page opens `learn.html`. Pick a language and a lesson, watch the sign, slow it down or mirror it, then copy it in front of your webcam. In ASL the camera checks the whole alphabet, including J and Z, which you draw in the air. Progress is kept in your browser.
+**Learn** at the top of every page opens `learn.html`. The path runs from the alphabet to words, phrases, sentences and whole conversations. Each sign shows its name and meaning while it is made. Slow it down or mirror it, then copy it in front of your webcam. For a sentence, the webcam goes through it one sign or letter at a time and writes down what you have signed. Quizzes ask for the meaning, or for the right order of the signs. In ASL the camera checks the whole alphabet, including J and Z, which you draw in the air. Progress is kept in your browser.
 
 | Pack | What is taught | Shown as |
 | --- | --- | --- |
-| **ASL** | Alphabet and 37 words | Pictures, and drawn signers |
-| **ISL** | 30 words and phrases | Drawn signers |
+| **ASL** | Alphabet, numbers 0 to 10, 269 words, 76 phrases and sentences, 5 conversations | Pictures, and drawn signers |
+| **ISL** | Alphabet, 177 words, 19 phrases and sentences | Pictures, and drawn signers |
 | **BSL** | Alphabet, numbers 1 to 19, THANK YOU | Pictures and video |
 | **Auslan** | Alphabet | Pictures |
 | **JSL** | 46 kana and 17 words | Pictures, animations and text |
@@ -121,9 +122,17 @@ Raise **Confidence needed** if you see wrong signs, or lower it if signs are mis
 | **DGS** | Alphabet with Ä, Ö, Ü and SCH | Pictures |
 | **CSL** | Alphabet with ZH, CH, SH, NG, Ê and Ü | Text from the official standard |
 
-The drawn signers follow the recorded movements of real signers. Signs with no reliable, reusable source are left out, and the page says which. The webcam confirms only the [handshapes](#language-packs), [ASL letters](#the-asl-alphabet) and [ready-made words](#ready-made-words) that SayLess can read. You compare yourself with the example for the rest. A few minutes with a Deaf teacher will correct things this page cannot see.
+Every language also has a short lesson on how its sentences work, with its source. The drawn signers follow recorded movements of real people, except for six ASL signs that were drawn from a written description and say so. Signs with no reliable, reusable source are left out, and the page says which. The webcam confirms only the [handshapes](#language-packs), [ASL letters](#the-asl-alphabet) and [ready-made words](#ready-made-words) that SayLess can read. You compare yourself with the example for the rest. A few minutes with a Deaf teacher will correct things this page cannot see.
 
-To add moving signs, see `tools/lesson-motion.py`. Everything a lesson shows is listed in `lessons.js`.
+To add moving signs, see `tools/lesson-motion.py`, then list them in `signs.js`. Words are arranged in `lessons.js`, and sentences and grammar in `sentences.js`.
+
+## Speak in sign
+
+![The drawn signer asks "Do you want coffee?" and says "I am learning to sign", with each sign named as it is made](assets/readme/speak.webp)
+
+**Speak** opens `speak.html`. Type a sentence, or say it where the browser can write down speech, and the drawn signer signs it in ASL or ISL. Each sign lights up with its meaning, and short notes explain the order: time first, question words last, the headshake for "not", the raised eyebrows for a yes or no question. Names and words with no recorded sign are spelled in ASL. In ISL they are marked as missing.
+
+`gloss-writer.js` holds the rules, and they run on your device. They cover simple English sentences. This is practice, not a professional translation, so ask a qualified interpreter when it matters.
 
 ## Watch a word spelled
 
@@ -309,6 +318,10 @@ SayLess/
 ├── studio.html, studio.css   The full-size webcam page
 ├── learn.html, learn.css     The lessons page
 ├── learn.js, lessons.js      Practice and quiz, and what is taught
+├── sentences.js              Phrases, conversations and grammar
+├── signs.js                  The recorded signs, their meaning and credits
+├── speak.html, speak.js      Type a sentence and watch it signed
+├── gloss-writer.js           English to sign order
 ├── lesson-player.js          The drawn signer in the lessons
 ├── 404.html                  Shown for addresses that do not exist
 ├── landing.js, signer.js     Scroll scenes and the 3D signer
@@ -329,7 +342,7 @@ SayLess/
 ├── storage.js                Saving, import and export
 ├── hand-model.js             The 3D hand behind the demos and artwork
 ├── sim-source.js             The simulated signer
-├── assets/                   Pictures, README art, lesson movements and ready-made models
+├── assets/                   Pictures, README art, sign movements and ready-made models
 ├── api/                      The sentence service on Vercel
 ├── backend/                  The sentence service, run locally
 ├── tools/                    Model training and README art
@@ -380,6 +393,13 @@ The ASL alphabet was trained on hand positions from these sources. No pictures o
 - [American Sign Language Letters](https://universe.roboflow.com/david-lee-d0rhs/american-sign-language-letters) by David Lee, public domain, and [ASL Alphabet Test](https://www.kaggle.com/datasets/danrasband/asl-alphabet-test) by Dan Rasband, CC0.
 - [SigNN Video Data](https://www.kaggle.com/datasets/signnteam/asl-sign-language-alphabet-videos-j-z) for J and Z, CC0, with PopSign ASL as examples of other movements.
 
-Lesson pictures and clips are credited beside each sign and stay under their own licenses. The drawn signers follow hand and arm positions from [PopSign ASL v1.0](https://signdata.cc.gatech.edu) and [INCLUDE](https://zenodo.org/records/4010759), both CC BY 4.0. Again, no video is included.
+Lesson pictures and clips are credited beside each sign and stay under their own licenses. The drawn signers follow hand and arm positions from these sources. Again, no video is included.
+
+- [PopSign ASL v1.0 and v2.1](https://signdata.cc.gatech.edu), CC BY 4.0, as above.
+- [SignMatic ASL Keypoint Dataset](https://github.com/joeElieSarkis/signmatic-asl-realtime-recognition) by Joe Elie Sarkis and Ali Mohamad Yaghi, CC BY 4.0.
+- [Sign Language Mocap Archive](https://doi.org/10.5281/zenodo.24378054) by Studio Galt, CC0. Its signer is hearing.
+- [INCLUDE](https://zenodo.org/records/4010759), CC BY 4.0, as above.
+
+The Indian alphabet pictures come from the [Multimodal Indian Sign Language Dataset](https://www.kaggle.com/datasets/sarthakhambir/multimodal-indian-sign-language-dataset) by Sarthak Hambir, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), resized.
 
 The code is under the [MIT](LICENSE) license.

@@ -1,15 +1,17 @@
 // learn.js
-// The Learn page: watch a sign, copy it in front of the webcam, then take a quiz.
+// The Learn page: a path from the alphabet to conversations. Watch a sign or a
+// sentence with its meaning, copy it in front of the webcam, then take a quiz.
 
 import { DynamicDecoder, HoldDecoder, MotionGate } from "./decoder.js";
 import { FrameResampler, motionEnergy, POSITION_VALUES, SlidingWindow } from "./features.js";
 import { BUILT_IN_PACKS } from "./language-packs.js";
-import { FigurePlayer } from "./lesson-player.js";
+import { FigurePlayer, SentencePlayer } from "./lesson-player.js";
 import { LETTER_MODELS, loadLetters, MOVING_LETTERS } from "./letter-model.js";
 import { StrokeDecoder } from "./letter-motion.js";
-import { LESSONS, LICENSES, mediaUrl, sourcePage } from "./lessons.js";
+import { LESSONS, LEVELS, LICENSES, mediaUrl, sourcePage } from "./lessons.js";
 import { BACKGROUND, BUILT_IN_WORDS, SignModels } from "./lstm-model.js";
 import { drawSkeleton, fitCanvas, SIDE_COLORS } from "./overlay.js";
+import { loadParts, loadSign, meaningOf, signFor, SOURCES } from "./signs.js";
 import { classifyStatic, PoseKNN } from "./static-classifier.js";
 import { HandTracker } from "./vision.js";
 import { handPlaces } from "./word-input.js";
@@ -26,32 +28,36 @@ const stillness = matchMedia("(prefers-reduced-motion: reduce)");
 
 const THRESHOLD = 0.8;
 const QUIZ_LENGTH = 8;
+const NEXT_LINE_MS = 1800;
 const STORE = "sayless-learn";
 
 /* ---------- State and progress ---------- */
 
 const packs = BUILT_IN_PACKS.filter((pack) => LESSONS[pack.code]);
-const state = { pack: null, unit: null, index: 0, quiz: null, camera: false, frame: null, matched: false, letters: null, lettersFailed: false };
+const state = { pack: null, unit: null, index: 0, line: 0, steps: [], step: 0, quiz: null, camera: false, frame: null, matched: false, letters: null, lettersFailed: false };
 const sign = () => state.unit.signs[state.index];
 const lesson = () => LESSONS[state.pack.code];
+const inParts = (item) => item.kind === "sentence" || item.kind === "talk";
 
 function loadSaved() {
   try {
     const saved = JSON.parse(localStorage.getItem(STORE)) ?? {};
-    return { code: saved.code, learned: new Set(Array.isArray(saved.learned) ? saved.learned : []) };
+    return { code: saved.code, units: saved.units && typeof saved.units === "object" ? saved.units : {}, learned: new Set(Array.isArray(saved.learned) ? saved.learned : []) };
   } catch {
-    return { learned: new Set() };
+    return { units: {}, learned: new Set() };
   }
 }
 const saved = loadSaved();
 function save() {
   try {
-    localStorage.setItem(STORE, JSON.stringify({ code: saved.code, learned: [...saved.learned] }));
+    localStorage.setItem(STORE, JSON.stringify({ code: saved.code, units: saved.units, learned: [...saved.learned] }));
   } catch (error) {
     console.warn("Progress could not be saved:", error);
   }
 }
 const keyOf = (item, unit = state.unit) => `${state.pack.code}/${unit.id}/${item.label}`;
+const learnedIn = (unit) => unit.signs.filter((item) => saved.learned.has(keyOf(item, unit))).length;
+const levelsHere = () => LEVELS.filter((level) => lesson().units.some((unit) => unit.level === level.id));
 
 /* ---------- Choosing ---------- */
 
@@ -71,20 +77,25 @@ function openLanguage(code) {
   for (const a of document.querySelectorAll("[data-studio]")) a.setAttribute("href", `studio.html#pack=${pack.code}`);
   save();
   for (const [p, button] of languageButtons) button.setAttribute("aria-pressed", p === pack);
-  $("units").replaceChildren(...lesson().units.map((unit) => make("button", { type: "button", textContent: unit.title, onclick: () => openUnit(unit) })));
+  for (const a of document.querySelectorAll("[data-speak]")) a.setAttribute("href", `speak.html#${pack.code}`);
   showWatch();
   showGaps();
-  openUnit(lesson().units[0]);
+  // Returning learners carry on where they stopped.
+  openUnit(lesson().units.find((unit) => unit.id === saved.units[pack.code]) ?? lesson().units[0]);
   loadWords();
 }
 
 function openUnit(unit) {
   endQuiz();
   state.unit = unit;
-  [...$("units").children].forEach((button, i) => button.setAttribute("aria-pressed", lesson().units[i] === unit));
+  saved.units[state.pack.code] = unit.id;
+  save();
+  $("finished").hidden = true;
+  showPath();
   setText("unit-note", unit.note ?? "");
   setText("tiles-title", `${unit.title} in ${state.pack.name}`);
   $("tiles").classList.toggle("words", unit.signs.some((s) => [...s.label].length > 3));
+  $("tiles").classList.toggle("sentences", unit.signs.some(inParts));
   $("tiles").replaceChildren(...unit.signs.map((item, i) => {
     const tile = make("button", { type: "button", className: "tile", onclick: () => { openSign(i); $("lesson").scrollIntoView({ block: "nearest" }); } });
     if (item.kind === "image") {
@@ -101,14 +112,53 @@ function openUnit(unit) {
   openSign(Math.max(0, first));
 }
 
+/** The five steps from the alphabet to conversations, then the lessons of the open step. */
+function showPath() {
+  const { units } = lesson();
+  $("path").replaceChildren(...levelsHere().map((level) => {
+    const own = units.filter((unit) => unit.level === level.id);
+    const total = own.reduce((sum, unit) => sum + unit.signs.length, 0);
+    const done = own.reduce((sum, unit) => sum + learnedIn(unit), 0);
+    const button = make("button", { type: "button", onclick: () => openUnit(own.find((unit) => learnedIn(unit) < unit.signs.length) ?? own[0]) },
+      make("small", { textContent: level.stage }), make("strong", { textContent: level.title }), make("span", { textContent: done === total ? "Done" : `${done} of ${total}` }));
+    button.setAttribute("aria-current", level.id === state.unit.level ? "step" : "false");
+    button.style.setProperty("--done", done / total);
+    return make("li", {}, button);
+  }));
+  $("units").replaceChildren(...units.filter((unit) => unit.level === state.unit.level).map((unit) => {
+    const button = make("button", { type: "button", textContent: unit.title, onclick: () => openUnit(unit) });
+    button.setAttribute("aria-pressed", unit === state.unit);
+    if (learnedIn(unit) === unit.signs.length) button.append(make("i", { textContent: "✓", ariaLabel: "done" }));
+    return button;
+  }));
+}
+
+/** Points the way once everything in a lesson is learned. */
+function showFinished() {
+  const { units } = lesson();
+  const next = units.slice(units.indexOf(state.unit) + 1).find((unit) => learnedIn(unit) < unit.signs.length) ?? units.find((unit) => learnedIn(unit) < unit.signs.length);
+  const level = (unit) => LEVELS.find((l) => l.id === unit.level).title;
+  $("finished").hidden = false;
+  setText("finished-title", next ? `You finished ${state.unit.title}` : `You finished everything in ${state.pack.name}`);
+  setText("finished-text", !next ? "Go over it with the quizzes, or try saying something of your own." : next.level === state.unit.level ? `Next: ${next.title}.` : `Next step: ${level(next)}, starting with ${next.title}.`);
+  $("finished-next").textContent = next ? "Next lesson" : "Speak in sign";
+  $("finished-next").onclick = () => {
+    if (!next) { location.href = `speak.html#${state.pack.code}`; return; }
+    openUnit(next);
+    $("path").scrollIntoView({ block: "start" });
+  };
+}
+
 function openSign(index) {
   endQuiz();
   const count = state.unit.signs.length;
   state.index = (index + count) % count;
   const item = sign();
+  state.line = 0;
   setText("sign-label", item.label);
   setText("sign-meaning", item.meaning ?? "");
   setText("sign-how", item.kind === "text" ? "" : item.how ?? "");
+  showScript(item);
   showCredit(item);
   showDemo(item);
   resetPractice();
@@ -117,7 +167,7 @@ function openSign(index) {
 
 function showProgress() {
   const { signs } = state.unit;
-  const learned = signs.filter((item) => saved.learned.has(keyOf(item))).length;
+  const learned = learnedIn(state.unit);
   setText("progress-text", `${learned} of ${signs.length} learned`);
   $("progress-bar").style.transform = `scaleX(${learned / signs.length})`;
   [...$("tiles").children].forEach((tile, i) => {
@@ -135,25 +185,70 @@ function markLearned(on = true) {
   else saved.learned.delete(keyOf(sign()));
   save();
   showProgress();
+  showPath();
+  if (on && learnedIn(state.unit) === state.unit.signs.length) showFinished();
+  else $("finished").hidden = true;
 }
 
 /* ---------- Showing a sign ---------- */
 
 const player = new FigurePlayer($("demo-canvas"));
-const motionFiles = new Map();
+const sentence = new SentencePlayer($("demo-canvas"));
 const view = { slow: false, mirror: false, paused: false };
+const playerFor = (item) => (inParts(item) ? sentence : player);
 
-function motionFile(code) {
-  if (!motionFiles.has(code)) {
-    const loading = fetch(`assets/lessons/${code.toLowerCase()}.json`).then((r) => {
-      if (!r.ok) throw new Error(`The ${code} signs could not be downloaded.`);
-      return r.json();
-    });
-    loading.catch(() => motionFiles.delete(code));
-    motionFiles.set(code, loading);
-  }
-  return motionFiles.get(code);
+/** The signs on screen now: a sentence, or the current line of a conversation. */
+const spoken = (item) => (item.kind === "talk" ? item.lines[state.line] : item);
+
+/** Writes the signs of a sentence in order, and every line of a conversation. */
+function showScript(item) {
+  const own = inParts(item);
+  $("gloss").hidden = !own;
+  $("script").hidden = item.kind !== "talk";
+  if (!own) return;
+  $("gloss").replaceChildren(...spoken(item).tokens.map((token, i) => {
+    const button = make("button", { type: "button", onclick: () => { view.paused = true; applyView(); sentence.jumpTo(i); } },
+      make("strong", { textContent: token.letters ? [...token.gloss].join("-") : token.gloss }), make("small", { textContent: meaningOf(state.pack.code, token) }));
+    if (token.face) button.dataset.face = token.face;
+    return make("li", {}, button);
+  }));
+  if (item.kind !== "talk") return;
+  $("script").replaceChildren(...item.lines.map((line, i) => {
+    const button = make("button", { type: "button", onclick: () => openLine(i) }, make("i", { textContent: line.who }), make("span", { textContent: line.label }));
+    button.setAttribute("aria-current", i === state.line);
+    return button;
+  }));
 }
+
+function openLine(index, { keepPlaying = false } = {}) {
+  state.line = index;
+  showScript(sign());
+  showDemo(sign(), { keepPlaying });
+  resetPractice();
+}
+
+/** The word being signed, written on the picture at the same moment. */
+function caption(token, letter) {
+  $("caption").hidden = !token;
+  if (!token) return;
+  const meaning = meaningOf(state.pack.code, token);
+  const word = token.letters ? [...token.gloss].join("-") : token.gloss;
+  $("caption").replaceChildren(make("strong", { textContent: letter ?? word }), ...(letter || meaning.toLowerCase() !== word.toLowerCase() ? [make("span", { textContent: letter ? `spelling ${word}` : meaning })] : []));
+}
+
+sentence.onpart = (index, letter) => {
+  if (state.quiz) return;
+  const { tokens } = spoken(sign());
+  caption(tokens[index], letter);
+  [...$("gloss").children].forEach((li, i) => li.classList.toggle("now", i === index));
+};
+// A conversation moves on by itself, one speaker after the other.
+sentence.onend = () => {
+  const item = sign();
+  if (state.quiz || item.kind !== "talk") return true;
+  openLine((state.line + 1) % item.lines.length, { keepPlaying: true });
+  return false;
+};
 
 const link = (text, href) => make("a", { textContent: text, href, target: "_blank", rel: "noopener" });
 
@@ -163,36 +258,60 @@ function showCredit(item) {
     const source = lesson().textSource;
     el.replaceChildren("Written from ", link(source.label, source.url));
   } else if (item.kind === "motion") {
-    const { by, license, url } = lesson().motion;
-    el.replaceChildren("Drawn from a real signer in ", link(by, url), ", ", link(license, LICENSES[license]));
+    el.replaceChildren(...creditOf([signFor(state.pack.code, item.motion).by]));
+  } else if (inParts(item)) {
+    const lines = item.kind === "talk" ? item.lines : [item];
+    const used = lines.flatMap((line) => line.tokens).map((token) => (token.letters ? "letters" : signFor(state.pack.code, token.gloss)?.by));
+    el.replaceChildren(...creditOf([...new Set(used)].filter(Boolean)));
+    if (lesson().textSource) el.append(" Word order follows ", link(lesson().textSource.label, lesson().textSource.url), ".");
   } else {
-    el.replaceChildren(item.kind === "image" ? "Picture by " : "Clip by ", `${item.by}, `, link(item.license, LICENSES[item.license]), ", ", link("Wikimedia Commons", sourcePage(item)));
+    el.replaceChildren(item.kind === "image" ? "Picture by " : "Clip by ", `${item.by}, `, link(item.license, LICENSES[item.license]), ", ", link(item.src ? item.source : "Wikimedia Commons", sourcePage(item)), item.src ? ". Resized." : "");
   }
 }
 
+/** "Drawn from a real signer in A, and B." with a link and licence for each. */
+function creditOf(names) {
+  const out = ["Drawn from "];
+  names.forEach((name, i) => {
+    const { by, license, url } = SOURCES[name];
+    if (i) out.push(i === names.length - 1 ? " and " : ", ");
+    out.push(url ? link(by, url) : by);
+    if (license) out.push(" (", link(license, LICENSES[license]), ")");
+  });
+  return [...out, "."];
+}
+
 let shown = 0;
-async function showDemo(item, { quiz = false } = {}) {
+async function showDemo(item, { quiz = false, keepPlaying = false } = {}) {
   const version = ++shown;
   const media = $("demo-media");
   const name = quiz ? "The sign to name" : `${item.label} in ${state.pack.name}`;
-  player.stop();
+  const drawn = item.kind === "motion" || inParts(item);
+  player.clear();
+  sentence.stop();
+  if (!inParts(item)) sentence.clear();
   media.className = "demo-media";
   media.replaceChildren();
-  view.paused = stillness.matches;
-  $("demo-canvas").hidden = item.kind !== "motion";
-  $("play").hidden = $("slow").hidden = !["motion", "video"].includes(item.kind);
+  view.paused = keepPlaying ? false : stillness.matches;
+  $("demo-canvas").hidden = !drawn;
+  $("demo").classList.toggle("answering", item.kind === "talk" && item.lines[state.line].who === "B");
+  caption(quiz || item.kind === "text" || inParts(item) ? null : { gloss: item.label, meaning: item.meaning });
+  $("play").hidden = $("slow").hidden = !drawn && item.kind !== "video";
   $("mirror").hidden = item.kind === "text";
 
   if (item.kind === "text") {
     media.classList.add("text");
     media.append(make("p", { textContent: item.how }));
-  } else if (item.kind === "motion") {
+    if (item.example) media.append(make("strong", { textContent: item.example }));
+  } else if (drawn) {
     $("demo-canvas").setAttribute("aria-label", name);
     try {
-      const file = await motionFile(state.pack.code);
-      if (version === shown) player.show(file, item.motion, { play: !view.paused });
+      const { code } = state.pack;
+      const ready = inParts(item) ? await loadParts(code, spoken(item).tokens) : await loadSign(code, item.motion);
+      if (version === shown) playerFor(item).show(ready, { play: !view.paused });
     } catch (error) {
-      if (version === shown) showMissing(error.message, lesson().motion.url);
+      console.error(error);
+      if (version === shown) showMissing("This sign could not be downloaded. Check your connection, then open it again.");
     }
   } else {
     const wrapper = make("div", { className: "picture" });
@@ -221,8 +340,10 @@ function showMissing(message, href) {
 }
 
 function applyView() {
-  player.speed = view.slow ? 0.4 : 0.8;
-  player.mirror = view.mirror;
+  for (const each of [player, sentence]) {
+    each.speed = view.slow ? 0.45 : 0.9;
+    each.mirror = view.mirror;
+  }
   $("demo").classList.toggle("mirrored", view.mirror);
   const video = $("demo-media").querySelector("video");
   if (video) {
@@ -230,10 +351,11 @@ function applyView() {
     if (view.paused) video.pause();
     else video.play().catch(() => {});
   }
-  if (!$("demo-canvas").hidden && player.sign) {
-    if (view.paused) player.stop();
-    else player.play();
-    player.draw();
+  const active = [sentence, player].find((each) => each.ready);
+  if (!$("demo-canvas").hidden && active) {
+    if (view.paused) active.stop();
+    else active.play();
+    active.draw();
   }
   $("slow").setAttribute("aria-pressed", view.slow);
   $("mirror").setAttribute("aria-pressed", view.mirror);
@@ -279,29 +401,72 @@ const words = new DynamicDecoder({ ignore: BACKGROUND });
 const strokes = new StrokeDecoder();
 
 /** Lesson titles that the ready-made words file under a shorter name. */
-const READ_AS = { MOTHER: "MOM", FATHER: "DAD", GOODBYE: "BYE" };
+const READ_AS = { MOTHER: "MOM", FATHER: "DAD", GOODBYE: "BYE", I: "ME/MY", ME: "ME/MY", MY: "ME/MY" };
 const wordFor = (item) => READ_AS[item.label] ?? item.label;
 /** True for a letter that the language's trained alphabet knows, also before it has downloaded. */
-const inAlphabet = (item) => Object.hasOwn(LETTER_MODELS, state.pack.code) && !state.lettersFailed && /^[A-Z]$/.test(item.label);
-// J and Z are drawn in the air. Every other letter is held.
-const readsStroke = (item) => inAlphabet(item) && MOVING_LETTERS.includes(item.label);
+const inAlphabet = (item) => (state.unit.level === 1 || Boolean(item.spelling)) && Object.hasOwn(LETTER_MODELS, state.pack.code) && !state.lettersFailed && /^[A-Z]$/.test(item.label);
+/** Only American J and Z are drawn in the air. Indian, British and German ones are held. */
+const readsStroke = (item) => state.pack.code === "ASL" && inAlphabet(item) && MOVING_LETTERS.includes(item.label);
 const readsPose = (item) => Object.values(state.pack.staticSigns).includes(item.label) || (inAlphabet(item) && !readsStroke(item));
 const readsWord = (item) => Boolean(BUILT_IN_WORDS[state.pack.code]?.includes(wordFor(item)));
 
-function resetPractice() {
-  state.matched = false;
+/** What the camera looks for now: the sign itself, or the next sign or letter of a sentence. */
+const goal = () => state.steps[state.step] ?? sign();
+
+function stepsOf(item) {
+  if (!inParts(item)) return [];
+  return spoken(item).tokens.flatMap((token, part) => (token.letters
+    ? token.letters.map((label) => ({ label, part, spelling: token.gloss }))
+    : [{ label: token.gloss, part, meaning: meaningOf(state.pack.code, token) }]));
+}
+
+/** Empties everything the readers remember, before the next sign. */
+function clearReaders() {
   for (const part of [resampler, gate, hold, words, strokes]) part.reset();
   recent.clear();
-  $("viewport").dataset.state = "";
   $("hold").style.transform = "";
+}
+
+function resetPractice() {
+  state.matched = false;
+  state.steps = stepsOf(sign());
+  state.step = 0;
+  $("read").hidden = true;
+  clearReaders();
+  $("viewport").dataset.state = "";
   $("target").hidden = !state.camera;
-  setText("target", sign().label);
+  showGoal();
+  showHint();
+}
+
+/** Names the sign to make next, above the signer, with its meaning. */
+function showGoal() {
+  const item = goal();
+  const meaning = item.spelling ? `spelling ${item.spelling}` : item.meaning;
+  $("target").replaceChildren(make("strong", { textContent: item.label }), ...(meaning && meaning.toLowerCase() !== item.label.toLowerCase() ? [make("small", { textContent: meaning })] : []));
+  $("step-next").hidden = !state.steps.length || state.matched || !state.camera;
+  $("learned").classList.toggle("solid", $("step-next").hidden && !saved.learned.has(keyOf(sign())));
+  [...$("gloss").children].forEach((li, i) => li.classList.toggle("signed", state.camera && state.steps.length > 0 && (state.matched || i < state.steps[state.step].part)));
+}
+
+/** One sign of a sentence is done. The words read so far stay on screen. */
+function nextStep() {
+  if (!state.steps.length || state.matched) return;
+  if (state.step + 1 >= state.steps.length) return match();
+  state.step++;
+  clearReaders();
+  const done = state.steps.slice(0, state.step);
+  $("read").hidden = false;
+  setText("read", done.reduce((text, step, i) => text + (i && step.spelling && done[i - 1].part === step.part ? "" : " ") + step.label, "").trim());
+  showGoal();
   showHint();
 }
 
 function showHint() {
-  const item = sign();
+  const item = goal();
   const checks = readsPose(item) || readsStroke(item) || readsWord(item);
+  if (state.steps.length && !state.camera) return setText("feedback", "Start your webcam and sign the sentence one word at a time. SayLess ticks off the signs it can read.");
+  if (state.steps.length && !checks) return setText("feedback", `SayLess cannot check ${item.label} yet. Sign it, then press Next word.`);
   if (!checks) setText("feedback", `SayLess cannot check ${item.label} yet. Compare yourself with the example, then mark it yourself.`);
   else if (!state.camera) setText("feedback", `Start your webcam and SayLess will tell you when it reads ${item.label}.`);
   else if (readsStroke(item)) setText("feedback", `Draw ${item.label} in the air with your whole hand in view.`);
@@ -383,7 +548,7 @@ async function loadWords() {
     await models.loadBuiltIn(code);
   } catch (error) {
     console.error(error);
-    if (code === state.pack.code && readsWord(sign())) setText("feedback", `${error.message} Compare yourself with the example instead.`);
+    if (code === state.pack.code && readsWord(goal())) setText("feedback", `${error.message} Compare yourself with the example instead.`);
   }
 }
 
@@ -417,16 +582,16 @@ function drawHands(frame) {
 
 /** J and Z are movements, so every camera frame counts. */
 function checkStroke(frame) {
-  const item = sign();
+  const item = goal();
   if (!state.letters || !readsStroke(item) || state.matched || state.quiz) return;
   const found = strokes.push(frame, state.letters);
-  if (found?.label === item.label) match();
+  if (found?.label === item.label) accept();
   else if (found) setText("feedback", `That looked like ${found.label}. Try ${item.label} again.`);
 }
 
 /** Runs 30 times a second and only looks for the sign being practised. */
 async function check(vector, frame, place) {
-  const item = sign();
+  const item = goal();
   recent.push(vector, place);
   const moving = gate.push(motionEnergy(vector), frame.time);
   if (state.matched || state.quiz) return;
@@ -436,25 +601,44 @@ async function check(vector, frame, place) {
     const right = reading?.label === item.label;
     const { progress, commit } = hold.push(right ? reading : null, THRESHOLD, frame.time);
     $("hold").style.transform = `scaleX(${progress})`;
-    if (commit) return match();
+    if (commit) return accept();
     if (!frame.hands.Left && !frame.hands.Right) showHint();
     else if (right) setText("feedback", reading.confidence >= THRESHOLD ? `That looks like ${item.label}. Hold it.` : `Close. Make ${item.label} a little clearer.`);
-    else if (reading?.confidence >= THRESHOLD) setText("feedback", `That looks like ${reading.label}. Try ${item.label} again.`);
+    else if (reading?.confidence >= THRESHOLD) setText("feedback", reading.label === state.steps[state.step - 1]?.label ? `Good. Now ${item.label}.` : `That looks like ${reading.label}. Try ${item.label} again.`);
   }
   if (readsWord(item) && moving && recent.full && models.canRead(state.pack.code) && models.seesEnough(state.pack.code, recent)) {
     const reading = await models.predict(state.pack.code, recent);
-    if (!reading || item !== sign() || state.matched || state.quiz || !state.camera) return;
+    if (!reading || item !== goal() || state.matched || state.quiz || !state.camera) return;
     const { commit } = words.push(reading.probabilities, reading.labels, THRESHOLD, frame.time);
-    if (commit === wordFor(item)) match();
+    if (commit === wordFor(item)) accept();
     else if (commit) setText("feedback", `That looked like ${commit}. Watch ${item.label} again and copy the movement.`);
   }
 }
+
+/** The camera read the right sign. */
+const accept = () => (state.steps.length ? nextStep() : match());
 
 function match() {
   state.matched = true;
   $("viewport").dataset.state = "match";
   $("hold").style.transform = "scaleX(1)";
-  setText("feedback", `Yes, that is ${sign().label}. Go to the next sign when you are ready.`);
+  const item = sign();
+  if (state.steps.length) {
+    const line = spoken(item);
+    showGoal();
+    $("target").replaceChildren(make("strong", { textContent: line.label }));
+    $("read").hidden = false;
+    setText("read", line.tokens.map((token) => token.gloss).join(" "));
+    setText("feedback", `You signed: ${line.label}`);
+    if (item.kind === "talk" && state.line < item.lines.length - 1) {
+      // The conversation goes on by itself after a moment to read the line.
+      const from = state.line;
+      setTimeout(() => { if (item === sign() && state.line === from && state.matched) openLine(from + 1); }, NEXT_LINE_MS);
+      return;
+    }
+  } else {
+    setText("feedback", `Yes, that is ${item.label}${item.meaning ? `, "${item.meaning}"` : ""}. Go to the next sign when you are ready.`);
+  }
   markLearned();
 }
 
@@ -470,25 +654,64 @@ const shuffle = (list) => {
 };
 
 /** Written descriptions would be a reading test, so only signs you can see are asked. */
-const quizPool = () => state.unit.signs.filter((item) => item.kind !== "text");
+const quizPool = () => state.unit.signs.filter((item) => item.kind !== "text" && item.kind !== "talk");
 
 function startQuiz() {
   const questions = shuffle(quizPool()).slice(0, QUIZ_LENGTH);
   state.quiz = { questions, at: 0, right: 0 };
-  $("sign-text").hidden = true;
+  $("sign-text").hidden = $("finished").hidden = true;
   $("quiz").hidden = false;
   $("practice").hidden = $("tiles-section").hidden = true;
   $("quiz-toggle").textContent = "End quiz";
   ask();
 }
 
+/** Every second sentence is given in English, and its signs have to be put in order. */
+function askOrder(answer) {
+  const { questions, at } = state.quiz;
+  setText("quiz-title", `Put "${answer.label}" in sign order. ${at + 1} of ${questions.length}`);
+  setText("quiz-result", "");
+  const line = make("div", { className: "order-line", ariaLabel: "Your order" });
+  const pool = make("div", { className: "order-pool", ariaLabel: "Signs to use" });
+  const right = answer.tokens.map((token) => token.gloss);
+  const finish = () => {
+    const given = [...line.children].map((b) => b.textContent);
+    const correct = given.join(" ") === right.join(" ");
+    if (correct) state.quiz.right++;
+    [...line.children].forEach((b, i) => { b.disabled = true; b.dataset.state = given[i] === right[i] ? "right" : "wrong"; });
+    settle(correct ? "Right." : `Not quite. The order is ${right.join(" ")}.`);
+    showDemo(answer, { quiz: true });
+  };
+  for (const gloss of mixed(right)) {
+    const button = make("button", { type: "button", textContent: gloss, onclick: () => {
+      (button.parentElement === pool ? line : pool).append(button);
+      if (!pool.children.length) finish();
+    } });
+    pool.append(button);
+  }
+  $("choices").replaceChildren(line, pool);
+  $("choices").classList.add("order");
+  showDemo({ kind: "text", how: answer.label });
+}
+
+/** PLEASE can open or close a sentence, and the choices before WHICH can swap. */
+const hasOneOrder = ({ tokens }) => tokens.length > 2 && !tokens.some((token) => ["PLEASE", "WHICH"].includes(token.gloss));
+
+/** Shuffled, and never already in the right order. */
+function mixed(list) {
+  const out = shuffle(list);
+  return out.join() === list.join() && new Set(list).size > 1 ? mixed(list) : out;
+}
+
 function ask() {
   const { questions, at } = state.quiz;
   const answer = questions[at];
-  const others = shuffle(quizPool().filter((item) => item.label !== answer.label)).slice(0, 3);
-  setText("quiz-title", `Which sign is this? ${at + 1} of ${questions.length}`);
-  setText("quiz-result", "");
   $("quiz-next").hidden = true;
+  $("choices").classList.remove("order");
+  if (answer.kind === "sentence" && at % 2 && hasOneOrder(answer)) return askOrder(answer);
+  const others = shuffle(quizPool().filter((item) => item.label !== answer.label)).slice(0, 3);
+  setText("quiz-title", `${inParts(answer) ? "What does this mean?" : "Which sign is this?"} ${at + 1} of ${questions.length}`);
+  setText("quiz-result", "");
   $("choices").replaceChildren(...shuffle([answer, ...others]).map((item) => {
     const button = make("button", { type: "button", onclick: () => reply(item, answer, button) }, item.label);
     if (item === answer) button.dataset.answer = "";
@@ -507,7 +730,12 @@ function reply(item, answer, button) {
     if ("answer" in choice.dataset) choice.dataset.state = "right";
   }
   if (!right) button.dataset.state = "wrong";
-  setText("quiz-result", right ? "Right." : `Not quite. This is ${answer.label}.`);
+  settle(right ? "Right." : `Not quite. This is ${inParts(answer) ? `"${answer.label}"` : answer.label}.`);
+}
+
+function settle(message) {
+  const { quiz } = state;
+  setText("quiz-result", message);
   $("quiz-next").textContent = quiz.at + 1 < quiz.questions.length ? "Next question" : "See your score";
   $("quiz-next").hidden = false;
   $("quiz-next").focus();
@@ -546,7 +774,8 @@ $("start-camera").addEventListener("click", startCamera);
 $("stop-camera").addEventListener("click", () => stopCamera());
 $("quiz-toggle").addEventListener("click", () => (state.quiz ? openSign(state.index) : startQuiz()));
 $("quiz-next").addEventListener("click", nextQuestion);
-addEventListener("resize", () => player.draw());
+$("step-next").addEventListener("click", nextStep);
+addEventListener("resize", () => { player.draw(); sentence.draw(); });
 addEventListener("hashchange", () => {
   const code = location.hash.slice(1).toUpperCase();
   if (LESSONS[code]) openLanguage(code);
