@@ -44,9 +44,9 @@ export const BUILT_IN_WORDS = {
   ASL: [
     "BABY", "BAD", "BATHROOM", "BOOK", "BYE", "CAN", "CAR", "COFFEE", "COLD", "DAD", "DOCTOR", "DRINK",
     "EAT", "FINISH", "FRIEND", "GO", "HAPPY", "HAVE", "HE/SHE", "HELLO", "HELP", "HOME", "HOW", "HUNGRY",
-    "LIKE", "LOVE", "ME/MY", "MILK", "MOM", "MORE", "NEED", "NIGHT", "NO", "NOT", "NOW", "PLAY", "PLEASE",
-    "READ", "SAD", "SEE", "SICK", "SLEEP", "STOP", "STORE", "THANK YOU", "THIRSTY", "TIRED", "TOMORROW",
-    "WAIT", "WANT", "WATER", "WE", "WHAT", "WHERE", "WHO", "WHY", "WORK", "YES", "YESTERDAY"
+    "LIKE", "LOVE", "ME/MY", "MILK", "MOM", "MORE", "MORNING", "NEED", "NIGHT", "NO", "NOT", "NOW", "PLAY",
+    "PLEASE", "READ", "SAD", "SEE", "SICK", "SLEEP", "STOP", "STORE", "THANK YOU", "THIRSTY", "TIRED",
+    "TOMORROW", "WAIT", "WANT", "WATER", "WE", "WHAT", "WHERE", "WHO", "WHY", "WORK", "YES", "YESTERDAY"
   ],
   ISL: ["HELLO", "THANK YOU"]
 };
@@ -66,6 +66,31 @@ export function buildModel(tf, numFeatures, numClasses, { units: [first, second]
   model.add(tf.layers.dense({ units: numClasses, activation: "softmax" }));
   model.compile({ optimizer: tf.train.adam(0.001), loss: "categoricalCrossentropy", metrics: ["accuracy"] });
   return model;
+}
+
+/**
+ * The network behind the ready-made words. It looks for short movements anywhere
+ * in the window, of three lengths, so it does not matter when the sign starts.
+ */
+export function buildMotionModel(tf, numFeatures, numClasses, { filters = 96 } = {}) {
+  const { layers } = tf;
+  const input = tf.input({ shape: [WINDOW_FRAMES, numFeatures] });
+  const norm = (x) => layers.activation({ activation: "relu" }).apply(layers.batchNormalization({ momentum: 0.95 }).apply(x));
+  let x = norm(layers.conv1d({ filters, kernelSize: 1, useBias: false }).apply(input));
+  for (const kernelSize of [5, 7, 9]) {
+    const y = norm(layers.conv1d({ filters, kernelSize, padding: "same", useBias: false }).apply(x));
+    x = layers.add().apply([x, layers.dropout({ rate: 0.15 }).apply(y)]);
+  }
+  const seen = layers.concatenate().apply([layers.globalAveragePooling1d({}).apply(x), layers.globalMaxPooling1d({}).apply(x)]);
+  const output = layers.dense({ units: numClasses, activation: "softmax" }).apply(layers.dropout({ rate: 0.4 }).apply(seen));
+  return tf.model({ inputs: input, outputs: output });
+}
+
+/** Extra outputs past the labels stand for signs to ignore. Their scores count as the last label, "no sign". */
+export function foldOthers(probabilities, count) {
+  const out = Float32Array.from(probabilities.slice(0, count));
+  for (let i = count; i < probabilities.length; i++) out[count - 1] += probabilities[i];
+  return out;
 }
 
 /* ---------- Training data ---------- */
@@ -204,7 +229,9 @@ export function mergeReadings(own, builtIn) {
 
 /** Builds a network here and fills it with weights, or throws if they do not fit. */
 function modelFromWeights(tf, meta, weights) {
-  const model = buildModel(tf, inputSize(meta), meta.labels.length, { units: meta.units, blank: true });
+  const model = meta.network === "motion"
+    ? buildMotionModel(tf, inputSize(meta), meta.labels.length + meta.others, { filters: meta.filters })
+    : buildModel(tf, inputSize(meta), meta.labels.length, { units: meta.units, blank: true });
   const expected = model.getWeights();
   const matches = expected.length === weights.length && expected.every((w, i) =>
     Array.isArray(weights[i].shape) && w.shape.join() === weights[i].shape.join() && w.size === weights[i].values.length);
@@ -241,7 +268,10 @@ export class SignModels {
     const file = await response.json();
     if (this.builtIn.has(code)) return true;
     const weights = file.weights.map((w) => ({ shape: w.shape, values: fromBase64(w.data) }));
-    const meta = { labels: file.labels, nonManual: false, oneHand: file.input === "one-hand", units: file.units, gain: file.gain };
+    const meta = {
+      labels: file.labels, nonManual: false, oneHand: file.input === "one-hand", units: file.units, gain: file.gain,
+      network: file.network, filters: file.filters, others: file.others
+    };
     const model = modelFromWeights(tf, meta, weights);
     // The first run compiles the network, which would otherwise freeze the first sign.
     tf.tidy(() => { model.predict(tf.zeros([1, WINDOW_FRAMES, inputSize(meta)])); });
@@ -353,7 +383,7 @@ export class SignModels {
     }));
     try {
       const scores = await Promise.all(outputs.map((o) => o?.data()));
-      return mergeReadings(...scores.map((s, i) => s && { labels: entries[i].meta.labels, probabilities: sharpen(s, entries[i].meta.gain) }));
+      return mergeReadings(...scores.map((s, i) => s && { labels: entries[i].meta.labels, probabilities: sharpen(foldOthers(s, entries[i].meta.labels.length), entries[i].meta.gain) }));
     } finally {
       outputs.forEach((o) => o?.dispose());
       this.busy = false;
