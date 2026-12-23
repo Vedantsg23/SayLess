@@ -24,8 +24,9 @@
 //        "fold" number per signer, and FOLD=0 to 4 leaves one out to measure.
 // The optional TFJS_FROM is a package.json next to an installed tfjs-node.
 
-import { readFileSync, writeFileSync } from "node:fs";
+import { createReadStream, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import { createInterface } from "node:readline";
 import { DynamicDecoder, MotionGate } from "../decoder.js";
 import { FRAME_VALUES, FrameResampler, HAND_VALUES, hasHand, MANUAL_VALUES, motionEnergy, POSITION_VALUES, SlidingWindow, WINDOW_FRAMES } from "../features.js";
 import { BACKGROUND, buildModel, buildMotionModel, foldOthers, selectFeatures, sharpen } from "../lstm-model.js";
@@ -47,6 +48,8 @@ const PARTS = Number(process.env.PARTS ?? 0);
 const UNITS = (process.env.UNITS ?? "64,32").split(",").map(Number);
 // Raises scores to a power, so that a sure reading of many words can pass 80%.
 const GAINS = (process.env.GAINS ?? "1").split(",").map(Number);
+// A file with one label per line. Every other label becomes a sign to ignore.
+const WORDS = process.env.WORDS && new Set(readFileSync(process.env.WORDS, "utf8").split("\n").filter(Boolean));
 const DROP = new Set((process.env.DROP ?? "").split(",").filter(Boolean));
 const seesEnough = (frames) => (ONE_HAND ? signingCoverage(frames) >= WORD_COVERAGE : frames.filter((f) => hasHand(f)).length >= WINDOW_FRAMES * 0.5);
 const WIDTH = ONE_HAND ? WORD_VALUES : MANUAL_VALUES;
@@ -284,13 +287,14 @@ function parts(clip, count) {
   }).filter((frames) => seesEnough(frames.map((f) => f.vector))).map((frames) => ({ x: encode(frames), label: BACKGROUND }));
 }
 
-async function fit(clips, words) {
-  const items = [];
-  for (const clip of clips) {
-    if (clip.label.startsWith("~")) {
-      if (clip.fold !== undefined || !isUnseenSign(clip.label)) items.push(...windows(clip, BACKGROUND, OTHER).map((w) => (MOTION ? { ...w, label: clip.label } : w)));
-    } else items.push(...windows(clip, clip.label, WORD), ...parts(clip, PARTS));
-  }
+/** Training windows of one clip. */
+function examples(clip) {
+  if (!clip.label.startsWith("~")) return [...windows(clip, clip.label, WORD), ...parts(clip, PARTS)];
+  if (clip.fold === undefined && isUnseenSign(clip.label)) return [];
+  return windows(clip, BACKGROUND, OTHER).map((w) => (MOTION ? { ...w, label: clip.label } : w));
+}
+
+async function fit(items, words) {
   for (let i = 0; i < 60; i++) items.push({ x: new Float32Array(WINDOW_FRAMES * WIDTH), label: BACKGROUND });
   // A hand held still is not a word.
   for (const item of items.filter((_, i) => i % 12 === 0)) {
@@ -304,7 +308,9 @@ async function fit(clips, words) {
   }
   const others = MOTION ? [...new Set(items.map((i) => i.label).filter((l) => l.startsWith("~")))].sort() : [];
   const labels = [...words, ...others];
-  const counts = labels.map((l) => items.filter((i) => i.label === l).length);
+  const index = new Map(labels.map((l, i) => [l, i]));
+  const counts = labels.map(() => 0);
+  for (const item of items) counts[index.get(item.label)]++;
   if (!process.env.BRIEF) console.log("windows", Object.fromEntries(labels.map((l, i) => [l, counts[i]])));
   const model = MOTION ? buildMotionModel(tf, WIDTH, labels.length, { filters: FILTERS }) : buildModel(tf, WIDTH, labels.length, { units: UNITS });
   model.others = others.length;
@@ -351,7 +357,7 @@ async function fit(clips, words) {
             x[at + k] = (view[axis][0] * item.x[row] + view[axis][1] * item.x[row + 1] + view[axis][2] * item.x[row + 2]) * scale + (random() - 0.5) * 0.04;
           } else if (!ONE_HAND && item.x[k]) x[at + k] = item.x[k] * scale + (random() - 0.5) * 0.04;
         }
-        y[i * labels.length + labels.indexOf(item.label)] = weight[labels.indexOf(item.label)];
+        y[i * labels.length + index.get(item.label)] = weight[index.get(item.label)];
       }
       const [tx, ty] = [tf.tensor3d(x, [batch, WINDOW_FRAMES, WIDTH]), tf.tensor2d(y, [batch, labels.length])];
       const [l] = await model.trainOnBatch(tx, ty);
@@ -365,9 +371,6 @@ async function fit(clips, words) {
   return model;
 }
 
-const clips = readFileSync(input, "utf8").trim().split("\n").map((l) => JSON.parse(l))
-  .map((clip) => (DROP.has(clip.label) ? { ...clip, label: `~${clip.label}` } : clip));
-const labels = [...new Set(clips.map((c) => c.label).filter((l) => !l.startsWith("~")))].sort().concat(BACKGROUND);
 const final = flags.includes("--final");
 // Large sets name their split in the id. Small ones carry a fold number per
 // signer, and FOLD picks which signer to leave out.
@@ -377,9 +380,19 @@ const part = (clip) => {
   if (clip.label.startsWith("~") && clip.fold === undefined) return isUnseenSign(clip.label) ? "val" : "train";
   return clip.fold === Number(fold) ? "val" : "train";
 };
-const learning = clips.filter((c) => part(c) === "train" || (final && part(c) === "val"));
-const model = await fit(learning, labels);
-const held = clips.filter((c) => part(c) === (final ? "test" : "val"));
+// One clip at a time, because the recordings do not fit in memory together.
+const words = new Set();
+const items = [];
+const held = [];
+for await (const line of createInterface({ input: createReadStream(input), crlfDelay: Infinity })) {
+  const clip = JSON.parse(line);
+  if (!clip.label.startsWith("~") && (DROP.has(clip.label) || (WORDS && !WORDS.has(clip.label)))) clip.label = `~${clip.label}`;
+  if (!clip.label.startsWith("~")) words.add(clip.label);
+  if (part(clip) === "train" || (final && part(clip) === "val")) items.push(...examples(clip));
+  if (part(clip) === (final ? "test" : "val")) held.push(clip);
+}
+const labels = [...words].sort().concat(BACKGROUND);
+const model = await fit(items, labels);
 for (gain of held.length ? GAINS : []) {
   await evaluate(model, labels, held, final ? "Test people" : "Validation people");
   if (!ONE_HAND) continue;
