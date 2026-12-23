@@ -25,12 +25,17 @@ export class ProbabilitySmoother {
   }
 }
 
-/** Commits a word when the smoothed confidence is high and the cooldown is over. */
+/**
+ * Commits a word when the smoothed confidence is high. The same word needs a long
+ * pause before it counts again, but the next word of a sentence only a short one.
+ */
 export class DynamicDecoder {
-  constructor({ cooldownMs = 1500, ignore = null } = {}) {
+  constructor({ cooldownMs = 1500, nextWordMs = 700, ignore = null } = {}) {
     this.cooldownMs = cooldownMs;
+    this.nextWordMs = nextWordMs;
     this.ignore = ignore;
     this.smoother = new ProbabilitySmoother();
+    this.last = null;
     this.readyAt = 0;
   }
 
@@ -40,7 +45,9 @@ export class DynamicDecoder {
     const ranked = labels.map((label, i) => ({ label, confidence: smoothed[i] }))
       .sort((a, b) => b.confidence - a.confidence);
     const [top] = ranked;
-    if (this.smoother.full && time >= this.readyAt && top.label !== this.ignore && top.confidence >= threshold) {
+    const readyAt = top.label === this.last ? this.readyAt : this.readyAt - this.cooldownMs + this.nextWordMs;
+    if (this.smoother.full && time >= readyAt && top.label !== this.ignore && top.confidence >= threshold) {
+      this.last = top.label;
       this.readyAt = time + this.cooldownMs;
       this.smoother.clear();
       return { ranked, commit: top.label };
@@ -54,6 +61,7 @@ export class DynamicDecoder {
 
   reset() {
     this.smoother.clear();
+    this.last = null;
     this.readyAt = 0;
   }
 }

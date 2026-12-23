@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { cleanGloss, glossToSentence } from "../gloss-translator.js";
+import { cleanGloss, glossToSentence, SENTENCE_BREAKS, splitSentences } from "../gloss-translator.js";
 
 const realFetch = globalThis.fetch;
 afterEach(() => { globalThis.fetch = realFetch; });
@@ -15,16 +15,19 @@ test("letters merge, repeats collapse and a space ends a word", () => {
   assert.equal(cleanGloss([]), "");
 });
 
-test("offline: dictionary, then readable gloss", async () => {
+test("offline: English grammar, readable gloss elsewhere", async () => {
   assert.equal(await glossToSentence(["ME", "STORE", "GO", "YESTERDAY"]), "I went to the store yesterday.");
-  assert.equal(await glossToSentence(["WATER", "PLEASE"]), "Water please.");
   assert.equal(await glossToSentence(["HELP"], { nonManualCue: "question" }), "Help?");
+  assert.equal(await glossToSentence(["BONJOUR", "MERCI"], { targetLocale: "fr-FR" }), "Bonjour merci.");
   assert.equal(await glossToSentence(["谢谢"], { targetLocale: "zh-CN" }), "谢谢。");
 });
 
-test("a facial cue that changes the meaning skips the dictionary", async () => {
-  assert.equal(await glossToSentence(["ME", "WATER", "WANT"], { nonManualCue: "negation" }), "Me water want.");
-  assert.equal(await glossToSentence(["HELLO", "HOW", "YOU"], { nonManualCue: "question" }), "Hello, how are you?");
+test("lowering the hands ends a sentence and keeps its cue", () => {
+  assert.deepEqual(splitSentences(["HELLO", SENTENCE_BREAKS.neutral, "YOU", "HUNGRY", SENTENCE_BREAKS.question, "ME"], "negation"), [
+    { tokens: ["HELLO"], cue: "neutral", done: true },
+    { tokens: ["YOU", "HUNGRY"], cue: "question", done: true },
+    { tokens: ["ME"], cue: "negation", done: false }
+  ]);
 });
 
 test("the server receives data only, and its failure falls back", async () => {
@@ -37,5 +40,5 @@ test("the server receives data only, and its failure falls back", async () => {
   assert.equal(await glossToSentence(["ME", "COFFEE", "NEED"], options), "I need coffee.");
   assert.deepEqual(sent, { gloss: "ME COFFEE NEED", cue: "neutral", sourceSignLang: "ISL", targetLocale: "en-IN" });
   globalThis.fetch = async () => new Response("", { status: 500 });
-  assert.equal(await glossToSentence(["ME", "COFFEE"], { ...options, nonManualCue: "question" }), "Me coffee?");
+  assert.equal(await glossToSentence(["ME", "COFFEE"], { ...options, nonManualCue: "question" }), "My coffee?");
 });

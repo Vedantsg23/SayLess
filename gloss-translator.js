@@ -1,7 +1,28 @@
 // gloss-translator.js
 
+import { buildSentence } from "./sentence-rules.js";
+
 /** Pushed by the Space button. It ends a fingerspelled word. */
 export const WORD_BREAK = " ";
+
+/** Pushed when the hands are lowered. It ends a sentence and keeps its facial cue. */
+export const SENTENCE_BREAKS = { neutral: "¶.", question: "¶?", negation: "¶-" };
+const CUE_OF = Object.fromEntries(Object.entries(SENTENCE_BREAKS).map(([cue, token]) => [token, cue]));
+export const isSentenceBreak = (token) => Object.hasOwn(CUE_OF, token);
+
+/** Splits signed tokens into sentences. The last one may still be going on. */
+export function splitSentences(tokens, cue = "neutral") {
+  const out = [];
+  let current = [];
+  for (const token of tokens) {
+    if (isSentenceBreak(token)) {
+      if (current.length) out.push({ tokens: current, cue: CUE_OF[token], done: true });
+      current = [];
+    } else current.push(token);
+  }
+  if (current.length) out.push({ tokens: current, cue, done: false });
+  return out;
+}
 
 /**
  * Tier 1: Cleans raw recognition output before translation.
@@ -47,21 +68,10 @@ export function cleanGloss(tokens) {
   return cleaned.join(" ");
 }
 
-/**
- * Optional quick offline fallback dictionary for common gloss phrases
- */
-const OFFLINE_PHRASES = {
-  "HELLO HOW YOU": "Hello, how are you?",
-  "THANK YOU HELP": "Thank you for your help.",
-  "ME NAME": "My name is",
-  "ME WATER WANT": "I want some water.",
-  "NAMASTE HOW YOU": "Namaste, how are you?",
-  "ME STORE GO YESTERDAY": "I went to the store yesterday."
-};
-
 /** Readable version of the gloss when no rewriter is available. */
 export function formatGloss(gloss, targetLocale = "en-US", nonManualCue = "neutral") {
   const language = targetLocale.toLowerCase().split("-")[0];
+  if (language === "en") return buildSentence(gloss, nonManualCue);
   const question = nonManualCue === "question";
   if (language === "ja" || language === "zh") return gloss.replace(/ /g, "") + (question ? "？" : "。");
   const lower = gloss.toLocaleLowerCase(targetLocale);
@@ -91,17 +101,10 @@ export async function glossToSentence(
   const cleanedGloss = cleanGloss(tokens);
   if (!cleanedGloss) return "";
 
-  // 1. Check instant offline dictionary first, unless the face changes the meaning
-  const phrase = OFFLINE_PHRASES[cleanedGloss];
-  if (phrase && targetLocale.startsWith("en")) {
-    const agrees = nonManualCue === "neutral" || (nonManualCue === "question" && phrase.endsWith("?"));
-    if (agrees) return phrase;
-  }
-
-  // 2. If no LLM endpoint is configured, return readable sentence-cased gloss
+  // 1. With no LLM endpoint, English uses the built-in grammar and other languages get readable gloss
   if (!apiEndpoint) return formatGloss(cleanedGloss, targetLocale, nonManualCue);
 
-  // 3. Call lightweight LLM endpoint
+  // 2. Call lightweight LLM endpoint
   try {
     const res = await fetch(apiEndpoint, {
       method: "POST",

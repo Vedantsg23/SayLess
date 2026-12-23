@@ -10,8 +10,12 @@
 // is another sign, used to teach the model what to ignore. With --final the val/
 // people join the training and the test/ people are used to measure.
 //
+// INPUT=one-hand follows the signing hand and where it is next to the face,
+// which needs the face positions extract-hands.py writes. DROP=WORD,WORD leaves
+// words out, and keeps them as signs to ignore.
+//
 // The shipped files were made with:
-//   ASL  EPOCHS=12 OTHER=6 WORD=4, --final
+//   ASL  @ASL@
 //   ISL  EPOCHS=8 OTHER=4 WORD=24 START_FROM=asl.json, --final. Clips carry a
 //        "fold" number per signer, and FOLD=0 to 4 leaves one out to measure.
 // The optional TFJS_FROM is a package.json next to an installed tfjs-node.
@@ -19,17 +23,23 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { DynamicDecoder, MotionGate } from "../decoder.js";
-import { FRAME_VALUES, FrameResampler, hasHand, MANUAL_VALUES, motionEnergy, SlidingWindow, WINDOW_FRAMES } from "../features.js";
+import { FRAME_VALUES, FrameResampler, HAND_VALUES, hasHand, MANUAL_VALUES, motionEnergy, POSITION_VALUES, SlidingWindow, WINDOW_FRAMES } from "../features.js";
 import { BACKGROUND, buildModel, selectFeatures } from "../lstm-model.js";
 import { fromBase64, toBase64 } from "../storage.js";
 import { assignHands } from "../vision.js";
+import { handPlaces, PLACE_VALUES, WORD_COVERAGE, WORD_VALUES, wordInput } from "../word-input.js";
 
 const tf = createRequire(process.env.TFJS_FROM ?? import.meta.url)("@tensorflow/tfjs-node");
 const [input, code, output, ...flags] = process.argv.slice(2);
 const EPOCHS = Number(process.env.EPOCHS ?? 14);
 const OTHER = Number(process.env.OTHER ?? 5);
 const WORD = Number(process.env.WORD ?? 4);
-const THRESHOLDS = [0.8, 0.9, 0.95];
+const ONE_HAND = process.env.INPUT === "one-hand";
+const UNITS = (process.env.UNITS ?? "64,32").split(",").map(Number);
+const DROP = new Set((process.env.DROP ?? "").split(",").filter(Boolean));
+const COVERAGE = ONE_HAND ? WORD_COVERAGE : 0.5;
+const WIDTH = ONE_HAND ? WORD_VALUES : MANUAL_VALUES;
+const THRESHOLDS = (process.env.THRESHOLDS ?? "0.8,0.9,0.95").split(",").map(Number);
 // Other signs that never appear in training, to measure false alarms fairly.
 const isUnseenSign = (label) => [...label].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % 4 === 0;
 
@@ -41,37 +51,44 @@ const random = () => {
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 };
 
-/** A clip as frame vectors at 30 per second. Mirroring turns it into a left-handed signer. */
-function vectors(clip, mirror, { speed = 1, tilt = 0 } = {}) {
+/** A clip as steps at 30 per second. Mirroring turns it into a left-handed signer. */
+function steps(clip, mirror, { speed = 1, tilt = 0, second = null } = {}) {
   const [cos, sin] = [Math.cos(tilt), Math.sin(tilt)];
   const turn = (x, y, z) => ({ x: x * cos - (y * sin) / clip.aspect, y: x * clip.aspect * sin + y * cos, z });
   const resampler = new FrameResampler();
   const out = [];
-  for (const [time, found] of clip.frames) {
+  clip.frames.forEach(([time, found], n) => {
     const result = {
       landmarks: found.map(([, , p]) => Array.from({ length: 21 }, (_, i) => turn(mirror ? 1 - p[i * 3] : p[i * 3], p[i * 3 + 1], p[i * 3 + 2]))),
       handedness: found.map(([side, score]) => [{ categoryName: mirror ? (side === "Left" ? "Right" : "Left") : side, score }])
     };
-    out.push(...resampler.push({ time: time / speed + 1, hands: assignHands(result, clip.aspect), nonManual: null }));
-  }
+    const hands = assignHands(result, clip.aspect);
+    if (second) second(hands);
+    const at = clip.faces?.[n] && turn(mirror ? 1 - clip.faces[n][0] : clip.faces[n][0], clip.faces[n][1], 0);
+    const face = at ? { x: at.x * clip.aspect, y: at.y, width: clip.faces[n][2] * clip.aspect } : null;
+    for (const tick of resampler.ticks({ time: time / speed + 1, hands, face, nonManual: null })) out.push({ vector: tick.vector, place: handPlaces(tick) });
+  });
   return out;
 }
 
-const flat = (frames) => {
+const encode = (list) => {
+  const frames = list.map((s) => s.vector);
+  if (ONE_HAND) return wordInput(frames, list.map((s) => s.place));
   const out = new Float32Array(WINDOW_FRAMES * FRAME_VALUES);
   frames.forEach((f, i) => out.set(f, i * FRAME_VALUES));
   return selectFeatures(out, MANUAL_VALUES);
 };
-const coverage = (frames) => frames.filter((f) => hasHand(f)).length / WINDOW_FRAMES;
+const coverage = (frames) => frames.filter((f) => hasHand(f.vector)).length / WINDOW_FRAMES;
 
 /** Windows of one clip with their labels, as the studio would see them. */
 function windows(clip, target, count) {
   const out = [];
   // Every four windows get their own speed and camera tilt.
   const takes = Math.ceil(count / 4);
-  for (let take = 0; take < takes * 2; take++) {
-    const v = vectors(clip, take % 2 === 1, take < 2 ? {} : { speed: 0.8 + random() * 0.45, tilt: (random() - 0.5) * 0.35 });
-    const seen = v.map((f, i) => (hasHand(f) ? i : -1)).filter((i) => i >= 0);
+  // The one-hand input flips left hands itself, so mirrored copies add nothing.
+  for (let take = 0; take < takes * 2; take += ONE_HAND ? 2 : 1) {
+    const v = steps(clip, take % 2 === 1, take < 2 ? {} : { speed: 0.8 + random() * 0.45, tilt: (random() - 0.5) * 0.35 });
+    const seen = v.map((f, i) => (hasHand(f.vector) ? i : -1)).filter((i) => i >= 0);
     if (!seen.length || v.length < WINDOW_FRAMES) continue;
     const [first, last] = [seen[0], seen.at(-1)];
     for (let k = 0; k < count / takes; k++) {
@@ -84,7 +101,7 @@ function windows(clip, target, count) {
           : first + (last - first) * (0.25 + random() * 0.5));
       const start = Math.max(0, Math.min(v.length - WINDOW_FRAMES, middle - WINDOW_FRAMES / 2));
       const frames = v.slice(start, start + WINDOW_FRAMES);
-      if (coverage(frames) >= 0.5) out.push({ x: flat(frames), label: target });
+      if (coverage(frames) >= COVERAGE) out.push({ x: encode(frames), label: target });
     }
   }
   return out;
@@ -94,22 +111,26 @@ function windows(clip, target, count) {
 async function play(model, labels, clip, threshold, cache) {
   const key = clip.id;
   if (!cache.has(key)) {
-    const v = vectors(clip, false);
+    // A webcam is already running before and after a sign.
+    const idle = () => Array.from({ length: WINDOW_FRAMES }, () => ({ vector: new Float32Array(FRAME_VALUES), place: null }));
+    const v = [...idle(), ...(clip.steps ?? steps(clip, false)), ...idle()];
     const window = new SlidingWindow();
     const gate = new MotionGate();
-    const steps = [];
+    const seen = [];
     v.forEach((f, i) => {
-      window.push(f);
-      const moving = gate.push(motionEnergy(f), i * 33.3);
-      if (moving && window.full && window.coverage >= 0.5 && i % 2 === 0) steps.push({ time: i * 33.3, x: flat(window.frames) });
+      window.push(f.vector, f.place);
+      const moving = gate.push(motionEnergy(f.vector), i * 33.3);
+      if (moving && window.full && window.coverage >= COVERAGE && i % 2 === 0) {
+        seen.push({ time: i * 33.3, x: encode(window.frames.map((vector, k) => ({ vector, place: window.places[k] }))) });
+      }
     });
-    if (steps.length) {
-      const x = new Float32Array(steps.length * WINDOW_FRAMES * MANUAL_VALUES);
-      steps.forEach((s, i) => x.set(s.x, i * WINDOW_FRAMES * MANUAL_VALUES));
-      const scores = tf.tidy(() => model.predict(tf.tensor3d(x, [steps.length, WINDOW_FRAMES, MANUAL_VALUES]), { batchSize: 256 }).arraySync());
-      steps.forEach((s, i) => { s.p = scores[i]; delete s.x; });
+    if (seen.length) {
+      const x = new Float32Array(seen.length * WINDOW_FRAMES * WIDTH);
+      seen.forEach((s, i) => x.set(s.x, i * WINDOW_FRAMES * WIDTH));
+      const scores = tf.tidy(() => model.predict(tf.tensor3d(x, [seen.length, WINDOW_FRAMES, WIDTH]), { batchSize: 256 }).arraySync());
+      seen.forEach((s, i) => { s.p = scores[i]; delete s.x; });
     }
-    cache.set(key, steps);
+    cache.set(key, seen);
   }
   const decoder = new DynamicDecoder({ ignore: BACKGROUND });
   return cache.get(key).map((s) => decoder.push(s.p, labels, threshold, s.time).commit).filter(Boolean);
@@ -134,13 +155,83 @@ async function evaluate(model, labels, clips, name) {
       for (const w of words) if (w !== clip.label) row.confusions[`${clip.label}>${w}`] = (row.confusions[`${clip.label}>${w}`] ?? 0) + 1;
     }
     report[threshold] = rows;
-    console.log(`\n${name}, threshold ${threshold}`);
+    const words = Object.entries(rows).filter(([k]) => labels.includes(k)).map(([, r]) => r);
+    const sum = (key) => words.reduce((t, r) => t + r[key], 0);
+    console.log(`\n${name}, threshold ${threshold}: all words right ${Math.round(100 * sum("right") / sum("clips"))}%, wrong ${Math.round(100 * sum("wrong") / sum("clips"))}%`);
     for (const [k, r] of Object.entries(rows)) {
       const top = Object.entries(r.confusions).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([a, n]) => `${a} ${n}`).join(", ");
       console.log(`  ${k.padEnd(30)} n=${String(r.clips).padEnd(4)} right ${Math.round(100 * r.right / r.clips)}%  wrong ${Math.round(100 * r.wrong / r.clips)}%  missed ${Math.round(100 * r.missed / r.clips)}% (hand in view too briefly ${Math.round(100 * r.brief / r.clips)}%)  ${top}`);
     }
   }
   return report;
+}
+
+/** A second hand doing the same as the first, or resting low, as when signing with both. */
+const mirrorHand = (hands) => {
+  const [side, other] = hands.Right ? ["Right", "Left"] : ["Left", "Right"];
+  if (!hands[side] || hands[other]) return;
+  const middle = side === "Right" ? 0.25 : 0.5;
+  hands[other] = { ...hands[side], side: other, points: hands[side].points.map((p) => ({ x: middle * 2 - p.x, y: p.y, z: p.z })) };
+};
+const restHand = (hands) => {
+  const [side, other] = hands.Right ? ["Right", "Left"] : ["Left", "Right"];
+  if (!hands[side] || hands[other]) return;
+  restHand.pose ??= hands[side].points;
+  hands[other] = { side: other, score: 0.9, points: restHand.pose.map((p) => ({ x: 0.6 - p.x, y: p.y - restHand.pose[0].y + 0.95, z: p.z })) };
+};
+
+/** The same person signing several words in a row, with the pauses their clips have. */
+function sentences(clips, length = 3) {
+  const people = Map.groupBy(clips.filter((c) => !c.label.startsWith("~")), (c) => c.signer);
+  const out = [];
+  for (const own of people.values()) {
+    const pool = [...own].sort((a, b) => (a.id < b.id ? -1 : 1));
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1));
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+    for (let i = 0; i + length <= pool.length; i += length) {
+      const words = pool.slice(i, i + length);
+      if (new Set(words.map((w) => w.label)).size < length) continue;
+      out.push({ id: `sentence/${out.length}/${words[0].signer}`, words: words.map((w) => w.label), steps: words.flatMap((w) => steps(w, false)) });
+    }
+  }
+  return out;
+}
+
+async function evaluateSentences(model, labels, clips) {
+  const list = sentences(clips);
+  const cache = new Map();
+  for (const threshold of THRESHOLDS) {
+    let [right, extra, whole] = [0, 0, 0];
+    for (const s of list) {
+      const read = await play(model, labels, s, threshold, cache);
+      // Longest run of the signed words found in order.
+      const row = new Array(read.length + 1).fill(0);
+      for (const word of s.words) {
+        for (let k = read.length, best; k > 0; k--) if (read[k - 1] === word && (best = Math.max(...row.slice(0, k)) + 1) > row[k]) row[k] = best;
+      }
+      const found = Math.max(...row);
+      right += found;
+      extra += read.length - found;
+      if (found === s.words.length && read.length === found) whole++;
+    }
+    const total = list.length * 3;
+    console.log(`three words in a row, threshold ${threshold}: ${list.length} sentences, words read ${Math.round(100 * right / total)}%, wrong words added per sentence ${(extra / list.length).toFixed(2)}, all three right ${Math.round(100 * whole / list.length)}%`);
+  }
+}
+
+async function evaluateBothHands(model, labels, clips) {
+  const words = clips.filter((c) => !c.label.startsWith("~"));
+  for (const [name, second] of [["one hand", null], ["both hands signing", mirrorHand], ["other hand resting in view", restHand]]) {
+    const cache = new Map();
+    let right = 0;
+    for (const clip of words) {
+      const read = await play(model, labels, { ...clip, steps: steps(clip, false, { second }) }, THRESHOLDS[0], cache);
+      if (read.length && read.every((w) => w === clip.label)) right++;
+    }
+    console.log(`${name}: ${Math.round(100 * right / words.length)}% of ${words.length} clips right at ${THRESHOLDS[0]}`);
+  }
 }
 
 async function fit(clips, labels) {
@@ -150,17 +241,20 @@ async function fit(clips, labels) {
       if (clip.fold !== undefined || !isUnseenSign(clip.label)) items.push(...windows(clip, BACKGROUND, OTHER));
     } else items.push(...windows(clip, clip.label, WORD));
   }
-  for (let i = 0; i < 60; i++) items.push({ x: new Float32Array(WINDOW_FRAMES * MANUAL_VALUES), label: BACKGROUND });
+  for (let i = 0; i < 60; i++) items.push({ x: new Float32Array(WINDOW_FRAMES * WIDTH), label: BACKGROUND });
   // A hand held still is not a word.
   for (const item of items.filter((_, i) => i % 12 === 0)) {
     const x = new Float32Array(item.x.length);
     const k = Math.floor(random() * WINDOW_FRAMES);
-    for (let i = 0; i < WINDOW_FRAMES; i++) x.set(item.x.subarray(k * MANUAL_VALUES, k * MANUAL_VALUES + MANUAL_VALUES / 2), i * MANUAL_VALUES);
+    for (let i = 0; i < WINDOW_FRAMES; i++) {
+      x.set(item.x.subarray(k * WIDTH, (k + 1) * WIDTH), i * WIDTH);
+      x.fill(0, i * WIDTH + (ONE_HAND ? HAND_VALUES : POSITION_VALUES), i * WIDTH + (ONE_HAND ? HAND_VALUES * 2 : MANUAL_VALUES));
+    }
     items.push({ x, label: BACKGROUND });
   }
   const counts = labels.map((l) => items.filter((i) => i.label === l).length);
   console.log("windows", Object.fromEntries(labels.map((l, i) => [l, counts[i]])));
-  const model = buildModel(tf, MANUAL_VALUES, labels.length);
+  const model = buildModel(tf, WIDTH, labels.length, UNITS);
   if (process.env.START_FROM) {
     // A small language starts from a larger one's sense of hand movement.
     const from = JSON.parse(readFileSync(process.env.START_FROM, "utf8")).weights;
@@ -179,16 +273,27 @@ async function fit(clips, labels) {
     let loss = 0;
     let steps = 0;
     for (let b = 0; b + batch <= items.length; b += batch) {
-      const x = new Float32Array(batch * WINDOW_FRAMES * MANUAL_VALUES);
+      const x = new Float32Array(batch * WINDOW_FRAMES * WIDTH);
       const y = new Float32Array(batch * labels.length);
       for (let i = 0; i < batch; i++) {
         const item = items[b + i];
         const scale = 0.9 + random() * 0.2;
         const at = i * item.x.length;
-        for (let k = 0; k < item.x.length; k++) if (item.x[k]) x[at + k] = item.x[k] * scale + (random() - 0.5) * 0.04;
+        // Now and then the face is not found, and it is never measured exactly.
+        const faceless = ONE_HAND && random() < 0.12;
+        const nudge = [(random() - 0.5) * 0.3, (random() - 0.5) * 0.3, 0];
+        for (let k = 0; k < item.x.length; k++) {
+          const column = k % WIDTH;
+          if (ONE_HAND && column >= HAND_VALUES * 2) {
+            const flag = column >= HAND_VALUES * 2 + PLACE_VALUES;
+            const known = item.x[k - column + WIDTH - 1];
+            if (column === WIDTH - 2) x[at + k] = item.x[k];
+            else x[at + k] = faceless || !known ? 0 : flag ? 1 : item.x[k] * scale + nudge[column - HAND_VALUES * 2];
+          } else if (item.x[k]) x[at + k] = item.x[k] * scale + (random() - 0.5) * 0.04;
+        }
         y[i * labels.length + labels.indexOf(item.label)] = weight[labels.indexOf(item.label)];
       }
-      const [tx, ty] = [tf.tensor3d(x, [batch, WINDOW_FRAMES, MANUAL_VALUES]), tf.tensor2d(y, [batch, labels.length])];
+      const [tx, ty] = [tf.tensor3d(x, [batch, WINDOW_FRAMES, WIDTH]), tf.tensor2d(y, [batch, labels.length])];
       const [l] = await model.trainOnBatch(tx, ty);
       loss += l;
       steps++;
@@ -200,7 +305,8 @@ async function fit(clips, labels) {
   return model;
 }
 
-const clips = readFileSync(input, "utf8").trim().split("\n").map((l) => JSON.parse(l));
+const clips = readFileSync(input, "utf8").trim().split("\n").map((l) => JSON.parse(l))
+  .map((clip) => (DROP.has(clip.label) ? { ...clip, label: `~${clip.label}` } : clip));
 const labels = [...new Set(clips.map((c) => c.label).filter((l) => !l.startsWith("~")))].sort().concat(BACKGROUND);
 const final = flags.includes("--final");
 // Large sets name their split in the id. Small ones carry a fold number per
@@ -215,7 +321,11 @@ const learning = clips.filter((c) => part(c) === "train" || (final && part(c) ==
 const model = await fit(learning, labels);
 const held = clips.filter((c) => part(c) === (final ? "test" : "val"));
 if (held.length) await evaluate(model, labels, held, final ? "Test people" : "Validation people");
+if (held.length && ONE_HAND) {
+  await evaluateSentences(model, labels, held);
+  await evaluateBothHands(model, labels, held);
+}
 if (output && output !== "-") {
   const weights = model.getWeights().map((w) => ({ shape: w.shape, data: toBase64(w.dataSync()) }));
-  writeFileSync(output, JSON.stringify({ code, labels, weights }));
+  writeFileSync(output, JSON.stringify({ code, labels, ...(ONE_HAND && { input: "one-hand", units: UNITS }), weights }));
 }

@@ -63,3 +63,15 @@ test("KNN learns a new pose, tolerates variation and rejects others", () => {
   assert.equal(knn.classify(vectorOf("OPEN PALM")), null);
   assert.equal(knn.classify(positionVector(only(handOf("POINT", { side: "Left" })))), null);
 });
+
+test("with both hands up, either hand can sign a letter", () => {
+  const both = (left, right) => ({ Left: handOf(left, { x: 0.4, y: 0.5, side: "Left" }), Right: handOf(right, { x: 0.9, y: 0.5, side: "Right" }) });
+  const same = classifyRules(both("L", "L"), pack("ASL"));
+  assert.equal(same.label, "L");
+  assert.equal(same.side, null);
+  assert.equal(classifyRules(both("POINT", "Y"), pack("ASL")).side, "Right");
+  assert.equal(classifyRules(both("Y", "POINT"), pack("ASL")).side, "Left");
+  assert.equal(classifyRules(both("L", "Y"), pack("ASL")), null, "two clear but different letters are not guessed");
+  const raised = { ...both("L", "Y"), Right: handOf("Y", { x: 0.9, y: 0.1, side: "Right" }) };
+  assert.equal(classifyRules(raised, pack("ASL")).label, "Y");
+});
