@@ -41,7 +41,14 @@ export function loadTensorFlow() {
 
 /** Languages that ship with ready-made words. The files are listed in assets/models. */
 export const BUILT_IN_WORDS = {
-  ASL: ["HELLO", "HELP", "NO", "PLEASE", "THANK YOU", "YES"],
+  ASL: [
+    "BABY", "BAD", "BATHROOM", "BOOK", "BYE", "CAN", "CAR", "COFFEE", "COLD", "DAD", "DOCTOR", "DRINK",
+    "EAT", "FINISH", "FRIEND", "GO", "GOOD", "HAPPY", "HAVE", "HE/SHE", "HELLO", "HELP", "HOME", "HOT",
+    "HOW", "HUNGRY", "LIKE", "LOVE", "ME/MY", "MILK", "MOM", "MORE", "MORNING", "NEED", "NIGHT", "NO",
+    "NOT", "NOW", "PLAY", "PLEASE", "READ", "SAD", "SCHOOL", "SEE", "SICK", "SLEEP", "STOP", "STORE",
+    "THANK YOU", "THIRSTY", "TIRED", "TOMORROW", "WAIT", "WANT", "WATER", "WE", "WHAT", "WHERE", "WHO",
+    "WHY", "WORK", "YES", "YESTERDAY"
+  ],
   ISL: ["HELLO", "THANK YOU"]
 };
 
