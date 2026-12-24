@@ -48,8 +48,29 @@ test("greetings, requests and single words", () => check([
   ["WATER", "Water."]
 ]));
 
+test("people, amounts and reasons", () => check([
+  ["MOM HELP ME", "My mom helps me."],
+  ["TEACHER GIVE ME BOOK", "The teacher gives me a book."],
+  ["MANY PEOPLE HUNGRY", "Many people are hungry."],
+  ["ME HAVE MANY BOOK", "I have many books."],
+  ["WE BUY GIFT GRANDMA", "We buy a gift for my grandma."],
+  ["ME NOT GO SCHOOL BECAUSE ME SICK", "I don't go to school because I am sick."],
+  ["YOU NAME WHAT", "What is your name?"],
+  ["CAN YOU HELP ME", "Can you help me?"],
+  ["SORRY ME FORGET", "Sorry, I forget."],
+  ["ME WANT SAME", "I want the same."],
+  ["HOW MANY BOOK YOU HAVE", "How many books do you have?"],
+  ["ME CRY BECAUSE SAD", "I cry because I am sad."],
+  ["COMPUTER WORK NOT", "The computer doesn't work."],
+  ["ME PHONE WORK NOT", "My phone doesn't work."],
+  ["ME HAVE NOTHING", "I have nothing."],
+  ["NICE SEE YOU", "Nice to see you."],
+  ["TIME GO HOME", "Time to go home."],
+  ["ME EAT FIRST", "I eat first."]
+]));
+
 test("any mix of words gives a sentence, never an error", () => {
-  const words = "ME/MY HE/SHE WE GO WANT EAT FINISH NOT GOOD SICK WATER STORE MOM NOW YESTERDAY WHAT WHERE HOW PLEASE HELLO THANK YOU MORE CAN XYZ THINK NAME".split(" ");
+  const words = "ME/MY HE/SHE WE GO WANT EAT FINISH NOT GOOD SICK WATER STORE MOM NOW YESTERDAY WHAT WHERE HOW PLEASE HELLO THANK YOU MORE CAN XYZ THINK NAME BECAUSE ALL SAME POLICE SIT OUTSIDE YOU MANY TIME COMPUTER FIRST NOTHING".split(" ");
   for (const a of words) for (const b of words) for (const c of words) {
     const text = buildSentence(`${a} ${b} ${c}`);
     assert.match(text, /^\S.*[.?]$/, `${a} ${b} ${c}`);

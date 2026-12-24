@@ -47,7 +47,7 @@ SayLess watches your hands through an ordinary webcam, turns what you sign into 
 | | |
 | --- | --- |
 | **Letters and handshapes** | The full ASL, Indian and German alphabets, nearly all of the British one, and part of the French, Japanese and Chinese ones are read as soon as the webcam opens. |
-| **Ready-made words** | 60 words in ASL and 53 in ISL work with no recording. |
+| **Ready-made words** | 107 words in ASL and 53 in ISL work with no recording. |
 | **Lessons** | A Learn page teaches alphabets and words in all eight languages, with webcam practice and a quiz. |
 | **A signer that spells** | Type any word on the main page, and a 3D person fingerspells it and explains each letter. |
 | **Your own signs** | Record a moving sign a few times and train a small network on it in the browser. |
@@ -216,22 +216,25 @@ To rebuild the networks, see `tools/train-alphabets.py`.
 
 ## Ready-made words
 
-### ASL: 60 words
+### ASL: 107 words
 
 | How often it is read | Words |
 | --- | --- |
-| 9 in 10 or better | BATHROOM, BYE, COFFEE, DOCTOR, DRINK, HAPPY, HAVE, HELLO, HOME, ME/MY, NEED, NO, PLEASE, READ, SEE, SLEEP, STORE, THANK YOU, TIRED, WANT, WATER, WE, WHO |
-| 7 to 9 in 10 | BABY, CAN, CAR, COLD, DAD, FINISH, FRIEND, HELP, HOW, HUNGRY, LIKE, LOVE, MILK, MORE, MORNING, NIGHT, NOT, NOW, PLAY, THIRSTY, WAIT, WHAT, WHERE, WORK, YES |
-| Half to 7 in 10 | BOOK, EAT, MOM, SAD, STOP, TOMORROW, WHY, YESTERDAY |
-| Less than half | BAD, GO, HE/SHE, SICK |
+| 9 in 10 or better | APPLE, BABY, BATHROOM, BECAUSE, BETTER\*, BROWN\*, BYE, CAT, CHOCOLATE, COFFEE, DAD, DEAF\*, DOCTOR, FIRST, GIRL, GRANDPA, HAPPY, HELLO, HOME, HOW, HUNGRY, HURRY, HURT, LIVE\*, MANY, MILK, NAME\*, NEED, NEW, NICE, NIGHT, NO, ORANGE\*, OUTSIDE, PHONE, PLEASE, READ, SAD, SHIRT\*, TEACHER, THANK YOU, THIRSTY, TIRED, WAIT, WAKE\*, WANT, WASH, WE, WHO, WORK, YESTERDAY |
+| 7 to 9 in 10 | CAN, CAR, COLD, COMPUTER\*, CRY, DIRTY, DRINK, EAT, FIND, FINISH, FORGET\*, FRIEND, HAVE, HELP, LIKE, LOUD\*, LOVE, MAN, ME/MY, MOM, MORE, MORNING, NOTHING\*, NOW, PLAY, PRETTY\*, SEE, SISTER, SIT, SLEEP, STOP, STORE, STORY, TOMORROW, TOOTHBRUSH\*, WATER, WHAT, WHEN, WHERE, YES, YOU\* |
+| Half to 7 in 10 | BAD, BOOK, BROTHER, CHILD, FAST, HE/SHE, LEARN\*, NOT, OLD, SICK, SMILE\*, SUN, WHY |
+| Less than half | GO |
+| Not tested on real recordings | SORRY |
 
-Measured on 666 clips from ten people the network never saw, at the default 80% threshold: **81% were read correctly, 7% were read as another word**, and the rest were not read. Each word has only 8 to 16 test clips, so take the groups as a guide.
+Measured at the default 80% threshold on 1,434 PopSign clips from ten people the network never saw: **87% were read correctly, 3% were read as another word**, and the rest were not read. Each word has at most 16 of these clips, so take the groups as a guide. Words marked \* have almost no clips there, and were measured on 15 to 20 clips from the other two sources below.
 
-- **Either hand works.** With both hands making the sign, 80% were read. With the other hand resting in view, 77%.
-- **Whole sentences are harder.** In 202 runs of three signs, 86% of the signs were read, one wrong word was added in every four runs, and 53% came out exactly right.
-- **It still guesses at some signs it does not know.** 23% of clips of other signs were read as one of these words, and 39% for signs it never met in training. Keep to the words above, or record your own.
-- **SICK is often read as WHY.** The two look alike, so check it before you speak the sentence.
-- **YOU is not included**, because the source has no recordings of it. Record it under **Train Language Pack**, along with SORRY. GOOD, HOT and SCHOOL were left out because they were mixed up with other words.
+- **SORRY is a best guess.** No recording of it with an open licence was found, so it was taught from the movement of PLEASE made with a fist. It has not been tested on real recordings. If it is missed, record it under **Train Language Pack**.
+- **YOU, NAME, LEARN, DEAF, LIVE, FORGET, COMPUTER and NOTHING** come from a set by only four people. They were tested on recordings kept out of the training, but by the same people, so expect somewhat less from a new signer.
+- **Webcam clips are harder.** On that set, filmed with a webcam and both hands in view, 76% were read correctly and 4% as another word. WHAT, ME/MY, MOM, NICE and TEACHER were read less than half the time there, and NICE was often read as THANK YOU.
+- **Either hand works.** With both hands making the sign, 80% were read. With the other hand resting in view, 81%.
+- **Whole sentences are harder.** In 445 runs of three signs, 89% of the signs were read, one wrong word was added in every eight runs, and 67% came out exactly right.
+- **It still guesses at some signs it does not know.** 24% of clips of other signs were read as one of these words, and 39% for signs it never met in training. Keep to the words above, or record your own.
+- **Left out because they were mixed up:** GOOD with THANK YOU, SCHOOL with PLAY, and TIME with NEED.
 
 ### ISL: 53 words
 
@@ -250,7 +253,7 @@ Your own recordings are used alongside these words, and win when a sign matches 
 
 Words left out: GOOD MORNING, GOOD AFTERNOON, GOOD EVENING and GOOD NIGHT in ISL were often confused with each other. So were HOSPITAL, TODAY, FRIEND, SISTER and STUDENT, or they had too few clips. No recordings with a suitable licence were found for WATER, HELP, YES and NO in ISL. I LOVE YOU and NAMASTE work as held poses.
 
-To rebuild the networks, see `tools/extract-hands.py` and `tools/train-words.js`.
+To rebuild the networks, see `tools/extract-hands.py`, `tools/open-hands.py`, `tools/train-motion.py` and `tools/train-words.js`.
 
 ## Train and share a pack
 
@@ -294,7 +297,7 @@ flowchart LR
   ai --> v
 ```
 
-The network is an LSTM of 64 units, an LSTM of 32, a dense layer of 32 and a softmax, trained with Adam at 0.001. It also learns a "no sign" class, so a resting hand is not forced into a word. The ready-made ASL words use a different one, which looks for short movements with three layers of 96 filters. It also learned about 350 other signs, so that it can ignore them. It follows whichever hand moves most, turns a left hand into a right one, and also sees where that hand is next to the face, because MOM and DAD differ only in that.
+The network is an LSTM of 64 units, an LSTM of 32, a dense layer of 32 and a softmax, trained with Adam at 0.001. It also learns a "no sign" class, so a resting hand is not forced into a word. The ready-made ASL words use a different one, which looks for short movements with three layers of 192 filters. It also learned about 330 other signs, so that it can ignore them. It follows whichever hand moves most, turns a left hand into a right one, and also sees where that hand is next to the face, because MOM and DAD differ only in that.
 
 ## Privacy
 
@@ -411,9 +414,11 @@ Corrections from Deaf signers and native users of any sign language are especial
 
 Hand tracking by [MediaPipe](https://ai.google.dev/edge/mediapipe), training by [TensorFlow.js](https://www.tensorflow.org/js), 3D by [three.js](https://threejs.org). The page's layout and motion take inspiration from Hyperiux's Emma Parker template, with its own code, artwork and copy.
 
-The ready-made words were trained on hand positions taken from two datasets, both licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). No video from either is included.
+The ready-made words were trained on hand positions taken from four datasets, all licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). No video from them is included.
 
 - **ASL:** [PopSign ASL v2.1](https://signdata.cc.gatech.edu), by Thad Starner, Rohit Sridhar, Matthew So, Gururaj Deshpande and colleagues at the Georgia Institute of Technology and the Deaf Professional Arts Network.
+- **ASL:** [ASL Signs](https://www.kaggle.com/competitions/asl-signs), the hand positions of PopSign ASL v1.0 by the same group, in the [copy sorted by person](https://www.kaggle.com/datasets/bracu23101281/gislr-stratified).
+- **ASL:** [SignMatic ASL Keypoint Dataset](https://www.kaggle.com/datasets/joesarkis/signmatic-asl-keypoint-dataset-50-words-and-idle) by Joe Elie Sarkis and Ali Mohamad Yaghi.
 - **ISL:** [INCLUDE](https://zenodo.org/records/4010759), by Sridhar et al., AI4Bharat, ACM Multimedia 2020. This network also started from an earlier ASL one.
 
 The ASL alphabet was trained on hand positions from these sources. No pictures or video are included.
