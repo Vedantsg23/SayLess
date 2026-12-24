@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Speak in sign: SayLess</title>
-  <meta name="description" content="Type a sentence and watch it signed, with every sign named and explained as it is made.">
+  <meta name="description" content="Type a sentence, watch it signed with every meaning written on it, then sign it to your webcam and have each sign checked.">
   <meta name="theme-color" content="#e9f6fe">
   <link rel="canonical" href="https://sayless-jet.vercel.app/speak.html">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="SayLess">
   <meta property="og:title" content="Speak in sign with SayLess">
-  <meta property="og:description" content="Type a sentence and watch it signed, with every sign named and explained as it is made.">
+  <meta property="og:description" content="Type a sentence, watch it signed with every meaning written on it, then sign it to your webcam and have each sign checked.">
   <meta property="og:url" content="https://sayless-jet.vercel.app/speak.html">
   <meta property="og:image" content="https://sayless-jet.vercel.app/assets/share.jpg">
   <meta property="og:image:width" content="1200">
@@ -41,7 +41,7 @@
   <main>
     <div class="learn-head">
       <h1>Speak in sign</h1>
-      <p>Type what you want to say. Watch it signed, then sign it yourself.</p>
+      <p>Type what you want to say. Watch it signed, then sign it to your webcam and get every sign checked.</p>
     </div>
 
     <form class="say" id="say">
@@ -56,24 +56,49 @@
     </form>
 
     <section class="spoken" id="spoken" aria-label="Your sentence in sign" hidden>
-      <div class="demo" id="demo">
-        <canvas id="figure" role="img"></canvas>
-        <p class="caption" id="caption" hidden></p>
-        <span class="corners" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-        <div class="demo-tools">
-          <button type="button" id="play" aria-pressed="false">Pause</button>
-          <button type="button" id="slow" aria-pressed="false">Slow</button>
-          <button type="button" id="mirror" aria-pressed="false">Mirror</button>
+      <div class="learn-panel">
+        <div class="demo" id="demo">
+          <canvas id="figure" role="img"></canvas>
+          <p class="caption" id="caption" hidden></p>
+          <span class="corners" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+          <div class="demo-tools">
+            <button type="button" id="play" aria-pressed="false">Pause</button>
+            <button type="button" id="slow" aria-pressed="false">Slow</button>
+            <button type="button" id="mirror" aria-pressed="false">Mirror</button>
+          </div>
+        </div>
+        <div class="spoken-text">
+          <div id="sentences"></div>
+          <ul class="gaps" id="left-out"></ul>
+          <div class="row"><button class="button" id="share" type="button">Copy link</button></div>
+          <p class="credit" id="credit"></p>
         </div>
       </div>
-      <div class="spoken-text">
-        <div id="sentences"></div>
-        <ul class="gaps" id="left-out"></ul>
-        <div class="row">
-          <a class="button" id="studio-link" href="studio.html" data-studio>Sign it to your webcam</a>
-          <button class="button" id="share" type="button">Copy link</button>
+
+      <div class="learn-panel" id="practice">
+        <div class="mirror" id="viewport" data-on="false">
+          <video id="video" playsinline muted></video>
+          <canvas id="overlay" aria-hidden="true"></canvas>
+          <div class="mirror-start" id="mirror-start">
+            <h2 id="mirror-title">Now you say it</h2>
+            <p id="mirror-text">Sign the sentence to your webcam. SayLess checks each sign and tells you what to change. The video stays on this device.</p>
+            <button class="button solid" id="start-camera" type="button">Start webcam</button>
+          </div>
+          <p class="target" id="target" hidden></p>
+          <p class="read" id="read" hidden></p>
+          <i class="hold" id="hold" aria-hidden="true"></i>
         </div>
-        <p class="credit" id="credit"></p>
+        <ol class="stages" id="stages" aria-label="How far you are">
+          <li>Watch it</li><li>Sign by sign</li><li>In one go</li>
+        </ol>
+        <p class="feedback" id="feedback" role="status"></p>
+        <div class="row">
+          <button class="button solid" id="step-again" type="button" hidden>Sign it all in one go</button>
+          <button class="button" id="step-next" type="button" hidden>Next word</button>
+          <button class="button" id="step-restart" type="button" hidden>Start over</button>
+          <button class="button" id="hear" type="button" hidden>Say it aloud</button>
+          <button class="link" id="stop-camera" type="button" hidden>Stop webcam</button>
+        </div>
       </div>
     </section>
 

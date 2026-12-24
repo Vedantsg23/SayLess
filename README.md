@@ -48,7 +48,10 @@ SayLess watches your hands through an ordinary webcam, turns what you sign into 
 | --- | --- |
 | **Letters and handshapes** | The full ASL, Indian and German alphabets, nearly all of the British one, and part of the French, Japanese and Chinese ones are read as soon as the webcam opens. |
 | **Ready-made words** | 107 words in ASL and 53 in ISL work with no recording. |
-| **Lessons** | A Learn page teaches alphabets and words in all eight languages, with webcam practice and a quiz. |
+| **Lessons on the webcam page** | The Studio's **Learn to Sign** tab leads from the first letter to whole sentences and conversations, and the camera checks each sign. |
+| **Say your own sentence** | Type anything on the Speak page, watch it signed, then sign it back one sign at a time and in one go. |
+| **Tips while you sign** | SayLess says what to change: more light, further back, higher, a bigger movement, or the other hand too. |
+| **A Learn page** | Alphabets and words in all eight languages, with pictures, sources and a quiz. |
 | **A signer that spells** | Type any word on the main page, and a 3D person fingerspells it and explains each letter. |
 | **Your own signs** | Record a moving sign a few times and train a small network on it in the browser. |
 | **Either hand, or both** | Sign with your left hand, your right hand or both. Two-handed letters, as in the British and Indian alphabets, are read too. |
@@ -59,12 +62,16 @@ SayLess watches your hands through an ordinary webcam, turns what you sign into 
 | **Faces and posture** | Optional tracking notices raised brows for questions and head shakes for negation. |
 | **Portable packs** | Export a language with its recordings and trained model as one JSON file. |
 
+![A lesson in the Studio: the signs BATHROOM and WHERE are checked one by one, then in one go](assets/readme/studio-lesson.webp)
+
+<sub>The hand movements here are from people whose recordings were kept out of the training, played through the app in place of a webcam.</sub>
+
 ![The Studio reading handshapes from its simulated hand](assets/readme/studio.webp)
 
 <sub>Recorded with the built-in simulated hand, which goes through the same recognition as a webcam. To try it, press <b>Use a simulated hand</b>.</sub>
 
 > [!IMPORTANT]
-> Only the [ready-made words](#ready-made-words) below work without recordings, and they miss some signs and sometimes react to signs they do not know. Every other moving sign needs your own recordings first. Some letters of every alphabet are missed, and [French, Japanese and Chinese](#alphabets-of-the-other-languages) are only partly covered. This is not a certified interpreter. Please don't rely on SayLess for medical, legal or emergency communication.
+> Only the [ready-made words](#ready-made-words) below work without recordings, and they miss some signs and sometimes react to signs they do not know. To read any other moving sign in free signing, record it first. Lessons can check more signs, because there the camera knows which one to expect. Some letters of every alphabet are missed, and [French, Japanese and Chinese](#alphabets-of-the-other-languages) are only partly covered. This is not a certified interpreter. Please don't rely on SayLess for medical, legal or emergency communication.
 
 ## Quick start
 
@@ -106,11 +113,21 @@ The main page introduces the project. **Start webcam** opens the Studio, a full-
 
 Raise **Confidence needed** if you see wrong signs, or lower it if signs are missed.
 
+### Learn with the webcam on
+
+Press **Learn to sign** on the start screen, or open the **Learn to Sign** tab. Choose alphabet, words, phrases, sentences or conversations. The figure shows the sign, and its name stands over your picture.
+
+- **One sign at a time.** The right sign counts by itself, its meaning appears, and the next one is asked for.
+- **Then in one go.** After the last sign, press **Sign it all in one go** and say the whole sentence without stopping.
+- **Never stuck.** **Next word** moves on when the camera does not agree with you.
+
+The tab follows the chosen language.
+
 ## Learn to sign
 
 ![Two drawn signers show HELLO in American and THANK YOU in Indian Sign Language](assets/readme/learn.webp)
 
-**Learn** at the top of every page opens `learn.html`. The path runs from the alphabet to words, phrases, sentences and whole conversations. Each sign shows its name and meaning while it is made. Slow it down or mirror it, then copy it in front of your webcam. For a sentence, the webcam goes through it one sign or letter at a time and writes down what you have signed. Quizzes ask for the meaning, or for the right order of the signs. In ASL the camera checks the whole alphabet, including J and Z, which you draw in the air. Progress is kept in your browser.
+**Learn** at the top of every page opens `learn.html`. The path runs from the alphabet to words, phrases, sentences and whole conversations. Each sign shows its name and meaning while it is made. Slow it down or mirror it, then copy it in front of your webcam. For a sentence, the webcam goes through it one sign or letter at a time, writes down what you have signed, and then asks for all of it in one go. Quizzes ask for the meaning, or for the right order of the signs. In ASL the camera checks the whole alphabet, including J and Z, which you draw in the air. Progress is kept in your browser.
 
 | Pack | What is taught | Shown as |
 | --- | --- | --- |
@@ -123,7 +140,22 @@ Raise **Confidence needed** if you see wrong signs, or lower it if signs are mis
 | **DGS** | Alphabet with Ä, Ö, Ü and SCH | Pictures |
 | **CSL** | Alphabet with ZH, CH, SH, NG, Ê and Ü | Text from the official standard |
 
-Every language also has a short lesson on how its sentences work, with its source. The drawn signers follow recorded movements of real people, except for six ASL signs that were drawn from a written description and say so. Signs with no reliable, reusable source are left out, and the page says which. The webcam confirms only the [handshapes](#language-packs), [letters](#alphabets-of-the-other-languages) and [ready-made words](#ready-made-words) that SayLess can read. You compare yourself with the example for the rest. A few minutes with a Deaf teacher will correct things this page cannot see.
+Every language also has a short lesson on how its sentences work, with its source. The drawn signers follow recorded movements of real people, except for six ASL signs that were drawn from a written description and say so. Signs with no reliable, reusable source are left out, and the page says which. The webcam checks every ASL and ISL sign in the lessons, though not all equally well. [How well the check works](#how-well-the-check-works) has the numbers. In the other languages it checks the [letters](#alphabets-of-the-other-languages) it can read, and you compare yourself with the example for the rest. A few minutes with a Deaf teacher will correct things this page cannot see.
+
+### How well the check works
+
+In a lesson the camera knows which sign to expect, so it can be more forgiving than in free signing. Measured on people the network never saw, one attempt each:
+
+| Signs | Right sign accepted | Another sign accepted |
+| --- | --- | --- |
+| ASL ready-made words, and others the network met in training | 95% | about 1% |
+| The same with a camera at 6 pictures a second | 87% | about 1% |
+| Other ASL signs with a recorded example from a camera | 85% | 2% |
+| ISL ready-made words | 92% | 3% |
+| Other ISL signs | about 65% | 8% |
+| 67 ASL signs whose example is a drawing or comes from motion capture | about 28% | not reliable |
+
+For the last two rows SayLess says that it is not sure and lets you decide. The check looks at your hands and where they are, not at your face, so raised eyebrows are up to you.
 
 To add moving signs, see `tools/lesson-motion.py`, then list them in `signs.js`. Words are arranged in `lessons.js`, and sentences and grammar in `sentences.js`.
 
@@ -132,6 +164,10 @@ To add moving signs, see `tools/lesson-motion.py`, then list them in `signs.js`.
 ![The drawn signer asks "Do you want coffee?" and says "I am learning to sign", with each sign named as it is made](assets/readme/speak.webp)
 
 **Speak** opens `speak.html`. Type a sentence, or say it where the browser can write down speech, and the drawn signer signs it in ASL or ISL. Each sign lights up with its meaning, and short notes explain the order: time first, question words last, the headshake for "not", the raised eyebrows for a yes or no question. Names and words with no recorded sign are spelled in ASL. In ISL they are marked as missing.
+
+![The sentence is signed back to the webcam, sign by sign and then in one go](assets/readme/speak-practice.webp)
+
+Then it is your turn. Press **Start webcam** and sign the sentence back. The camera checks each sign or letter, marks it green, and tells you what to change if it does not match. After that, sign it all in one go. **Say it aloud** speaks the finished sentence.
 
 `gloss-writer.js` holds the rules, and they run on your device. They cover simple English sentences. This is practice, not a professional translation, so ask a qualified interpreter when it matters.
 
@@ -233,6 +269,7 @@ Measured at the default 80% threshold on 1,434 PopSign clips from ten people the
 - **Webcam clips are harder.** On that set, filmed with a webcam and both hands in view, 76% were read correctly and 4% as another word. WHAT, ME/MY, MOM, NICE and TEACHER were read less than half the time there, and NICE was often read as THANK YOU.
 - **Either hand works.** With both hands making the sign, 80% were read. With the other hand resting in view, 81%.
 - **Whole sentences are harder.** In 445 runs of three signs, 89% of the signs were read, one wrong word was added in every eight runs, and 67% came out exactly right.
+- **A slow camera costs signs.** Webcams slow down in dim light. At 7 pictures a second, 33 of 45 signs were read in the Studio. Turn on a light in front of you if the FPS shown is below 15.
 - **It still guesses at some signs it does not know.** 24% of clips of other signs were read as one of these words, and 39% for signs it never met in training. Keep to the words above, or record your own.
 - **Left out because they were mixed up:** GOOD with THANK YOU, SCHOOL with PLAY, and TIME with NEED.
 
@@ -354,6 +391,9 @@ SayLess/
 ├── sentences.js              Phrases, conversations and grammar
 ├── signs.js                  The recorded signs, their meaning and credits
 ├── speak.html, speak.js      Type a sentence and watch it signed
+├── practice.js, checker.js   Asks for a sign, checks it and says what to change
+├── mirror.js, progress.js    The practice webcam, and which signs are learned
+├── studio-lessons.js         The Learn to Sign tab of the Studio
 ├── gloss-writer.js           English to sign order
 ├── lesson-player.js          The drawn signer in the lessons
 ├── 404.html                  Shown for addresses that do not exist
@@ -400,6 +440,7 @@ cd backend && npm test      # API tests, after npm install
 | --- | --- |
 | The webcam does not start | Press **Start webcam** again. Use `localhost` or HTTPS, allow the camera in your browser, and close other apps that use it. |
 | Hands are lost or jumpy | Face the light, and keep your whole hand and shoulders in view. |
+| Signs are missed | Look at the FPS shown in the Studio. Below 15, turn on a light in front of you and close other programs. Keep your face and both hands in the picture. |
 | J and Z are missed | Check the FPS shown in the Studio. Below 10, turn on hardware acceleration in your browser settings or close other tabs. |
 | The wrong sign appears | Raise **Confidence needed**, or record more clips of both signs and train again. |
 | A word is never recognized | Check that it is ready-made or trained. Record 10 to 15 clips, with some variety. |

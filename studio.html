@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>SayLess Studio: read signs from your webcam</title>
-  <meta name="description" content="Sign to your webcam and see it as text, hear it aloud, and teach the app new signs.">
+  <meta name="description" content="Sign to your webcam and see it as text, learn from letters to full sentences with every sign checked, and teach the app new signs.">
   <meta name="theme-color" content="#0f172a">
   <link rel="canonical" href="https://sayless-jet.vercel.app/studio.html">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="SayLess">
   <meta property="og:title" content="SayLess Studio">
-  <meta property="og:description" content="Sign to your webcam and see it as text, hear it aloud, and teach the app new signs.">
+  <meta property="og:description" content="Sign to your webcam and see it as text, learn from letters to full sentences with every sign checked, and teach the app new signs.">
   <meta property="og:url" content="https://sayless-jet.vercel.app/studio.html">
   <meta property="og:image" content="https://sayless-jet.vercel.app/assets/share.jpg">
   <meta property="og:image:width" content="1200">
@@ -35,7 +35,7 @@
       <span class="badge" id="handedness">1-Hand</span>
       <span class="badge" id="model-status" data-state="untrained">Needs training</span>
     </div>
-    <a class="button small" id="learn" href="learn.html" target="_blank">Learn signs</a>
+    <a class="button small" id="learn" href="learn.html" target="_blank">Learn page</a>
     <button class="button small" id="fullscreen" type="button" aria-pressed="false" hidden>Full screen</button>
   </header>
 
@@ -55,12 +55,14 @@
           <svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="28"></circle><circle id="hold-ring" cx="32" cy="32" r="28" pathLength="100"></circle></svg>
           <div><strong id="reading-label">No sign yet</strong><span id="reading-detail">Show a hand to the camera</span></div>
         </div>
+        <p class="lesson-target" id="lesson-target" hidden></p>
         <div class="countdown" id="countdown" hidden></div>
         <div class="start" id="start">
           <h3 id="start-title">Point your webcam at your hands</h3>
           <p id="start-text">Tracking runs on this device. Video is never uploaded or saved.</p>
           <div class="row">
             <button class="button solid" id="start-camera" type="button">Start webcam</button>
+            <button class="button" id="start-learn" type="button">Learn to sign</button>
             <button class="button" id="start-sim" type="button">Use a simulated hand</button>
           </div>
         </div>
@@ -93,6 +95,7 @@
     <div class="panel">
       <div class="tabs" role="tablist" aria-label="Studio panels">
         <button role="tab" id="tab-live" aria-controls="panel-live" aria-selected="true">Live Recognition</button>
+        <button role="tab" id="tab-learn" aria-controls="panel-learn" aria-selected="false" tabindex="-1">Learn to Sign</button>
         <button role="tab" id="tab-train" aria-controls="panel-train" aria-selected="false" tabindex="-1">Train Language Pack</button>
         <button role="tab" id="tab-manage" aria-controls="panel-manage" aria-selected="false" tabindex="-1">Manage Languages</button>
       </div>
@@ -131,6 +134,37 @@
             <input type="range" id="threshold" min="50" max="99" value="80">
           </label>
         </div>
+      </div>
+
+      <div class="tab-panel" role="tabpanel" id="panel-learn" aria-labelledby="tab-learn" hidden>
+        <div id="lessons">
+          <ol class="lesson-levels" id="lesson-levels" aria-label="Your path, from the alphabet to conversations"></ol>
+          <label class="sr" for="lesson-unit">Lesson</label>
+          <select id="lesson-unit"></select>
+          <div class="lesson-example">
+            <canvas id="lesson-figure" role="img" hidden></canvas>
+            <div class="lesson-media" id="lesson-media"></div>
+            <p class="lesson-caption" id="lesson-caption"></p>
+            <div class="lesson-tools">
+              <button type="button" id="lesson-play">Pause</button>
+              <button type="button" id="lesson-slow" aria-pressed="false">Slow</button>
+            </div>
+          </div>
+          <h3 id="lesson-title"></h3>
+          <p class="hint" id="lesson-meaning"></p>
+          <ol class="lesson-gloss" id="lesson-gloss" aria-label="Signs in order" hidden></ol>
+          <p class="lesson-feedback" id="lesson-feedback" role="status"></p>
+          <div class="row tight">
+            <button class="button solid grow" id="lesson-skip" type="button" hidden>Next word</button>
+            <button class="button solid grow" id="lesson-flow" type="button" hidden>Sign it all in one go</button>
+          </div>
+          <div class="row tight">
+            <button class="button small" id="lesson-previous" type="button">Previous</button>
+            <button class="button small grow" id="lesson-learned" type="button" aria-pressed="false">I've got it</button>
+            <button class="button small" id="lesson-next" type="button">Next</button>
+          </div>
+        </div>
+        <p class="hint" id="no-lessons" hidden>There are no lessons for this language yet. Record your own signs under Train Language Pack.</p>
       </div>
 
       <div class="tab-panel" role="tabpanel" id="panel-train" aria-labelledby="tab-train" hidden>

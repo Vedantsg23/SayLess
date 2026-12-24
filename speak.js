@@ -1,10 +1,15 @@
 // speak.js
-// The Speak page: type or say a sentence and watch it signed. The meaning of each
-// sign is written on the picture at the moment it is made.
+// The Speak page: type or say a sentence and watch it signed, with the meaning of
+// each sign written on the picture. Then sign it to the webcam, first sign by sign
+// and then in one go, and every sign is checked.
 
 import { MAX_TEXT, writeGloss } from "./gloss-writer.js";
+import { BUILT_IN_PACKS } from "./language-packs.js";
 import { SentencePlayer } from "./lesson-player.js";
 import { LICENSES } from "./lessons.js";
+import { SignModels } from "./lstm-model.js";
+import { Mirror } from "./mirror.js";
+import { Practice, stepsOf } from "./practice.js";
 import { creditsFor, loadParts, meaningOf, SIGNED } from "./signs.js";
 import "./studio-window.js";
 
@@ -25,7 +30,7 @@ const NAMES = { ASL: "American (ASL)", ISL: "Indian (ISL)" };
 const player = new SentencePlayer($("figure"));
 const view = { slow: false, mirror: false, paused: false };
 /** What is on screen: the written sentences, and the place of each playable sign in them. */
-const state = { code: "ASL", sentences: [], playable: [], chips: [] };
+const state = { code: "ASL", sentences: [], playable: [], chips: [], flow: false };
 
 /* ---------- From text to signs ---------- */
 
@@ -47,7 +52,9 @@ async function speak(text, { announce = true } = {}) {
   // A pause between two sentences keeps them apart.
   state.playable = sentences.flatMap((sentence, s) => sentence.tokens.map((token, t) => ({ token, s, t, gap: s && !t ? 14 : 0 }))).filter(({ token }) => !token.missing);
   history.replaceState(null, "", address(typed));
+  player.clear();
   render();
+  startPractice();
   setStatus("");
   $("spoken").hidden = false;
   view.paused = stillness.matches;
@@ -62,6 +69,7 @@ async function speak(text, { announce = true } = {}) {
       player.show(parts, { play: !view.paused });
     }
     applyView();
+    showPractice();
     if (announce) $("spoken").scrollIntoView({ block: "nearest", behavior: stillness.matches ? "auto" : "smooth" });
   } catch (error) {
     if (version !== shown) return;
@@ -140,9 +148,80 @@ $("play").addEventListener("click", () => { view.paused = !view.paused; applyVie
 for (const id of ["slow", "mirror"]) $(id).addEventListener("click", () => { view[id] = !view[id]; applyView(); });
 addEventListener("resize", () => player.draw());
 
+/* ---------- Your turn ---------- */
+
+const practice = new Practice(new SignModels(), { onchange: showPractice, ondone: finishPractice });
+const mirror = new Mirror({
+  onframe: (frame, light) => {
+    practice.push(frame, light);
+    $("hold").style.transform = `scaleX(${practice.done ? 1 : practice.progress})`;
+  },
+  onchange: (on) => {
+    startPractice();
+    if (on) practice.load(mirror.tracker);
+  }
+});
+
+/** Everything typed, as English. */
+const english = () => state.sentences.map((s) => s.english).join(" ");
+
+function startPractice({ flow = false } = {}) {
+  state.flow = flow;
+  practice.start(stepsOf(state.code, state.playable.map((p) => p.token)));
+}
+
+function showPractice() {
+  const { goal, done, steps } = practice;
+  const on = mirror.on && steps.length > 0;
+  $("target").hidden = !on;
+  $("target").replaceChildren(make("strong", { textContent: goal ? goal.label : english() }), ...(goal ? note(goal.meaning, goal.label).map((el) => make("small", { textContent: el.textContent })) : []));
+  $("viewport").dataset.state = on && done ? "match" : "";
+  $("read").hidden = !on || !practice.said;
+  $("read").textContent = practice.said;
+  $("step-next").hidden = !on || done;
+  $("step-restart").hidden = !on || (!done && !practice.step);
+  $("step-again").hidden = !on || !done;
+  $("step-again").textContent = state.flow ? "Once more" : "Sign it all in one go";
+  $("hear").hidden = !on || !done || !window.speechSynthesis;
+  const stage = !on ? 0 : state.flow ? 2 : 1;
+  [...$("stages").children].forEach((li, i) => {
+    li.dataset.done = i < stage || (on && done && i === stage);
+    li.setAttribute("aria-current", i === stage ? "step" : "false");
+  });
+  state.chips.forEach((li, i) => {
+    li.classList.toggle("signed", on && (done || i < goal.part));
+    li.classList.toggle("next", on && !done && i === goal.part);
+  });
+  // The figure repeats the sign to copy, so there is time to compare.
+  player.focus(on && goal && !state.flow ? goal.part : null);
+  if (done) return;
+  $("feedback").textContent = !steps.length ? "There is no recorded sign in this sentence to practise."
+    : on ? practice.problem || practice.message
+      : "Watch the sentence a few times. When you are ready, start your webcam and sign it one sign at a time.";
+}
+
+function finishPractice() {
+  $("hold").style.transform = "scaleX(1)";
+  $("feedback").textContent = state.flow ? `You said it in one go: ${english()}` : `You signed every part: ${english()} Now sign it all in one go, without stopping.`;
+}
+
+$("step-next").addEventListener("click", () => practice.next());
+$("step-restart").addEventListener("click", () => startPractice());
+$("step-again").addEventListener("click", () => startPractice({ flow: true }));
+$("hear").addEventListener("click", () => {
+  const voice = new SpeechSynthesisUtterance(english());
+  voice.lang = "en-US";
+  speechSynthesis.cancel();
+  speechSynthesis.speak(voice);
+});
+
 /* ---------- Controls ---------- */
 
 function openLanguage(code) {
+  if (code !== practice.pack?.code) {
+    practice.setPack(BUILT_IN_PACKS.find((pack) => pack.code === code));
+    if (mirror.on) practice.load(mirror.tracker);
+  }
   state.code = code;
   $("languages").replaceChildren(...SIGNED.map((each) => {
     const button = make("button", { type: "button", textContent: NAMES[each], onclick: () => {
