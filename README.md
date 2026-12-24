@@ -28,6 +28,7 @@ SayLess watches your hands through an ordinary webcam, turns what you sign into 
 - [Watch a word spelled](#watch-a-word-spelled)
 - [Language packs](#language-packs)
 - [The ASL alphabet](#the-asl-alphabet)
+- [Alphabets of the other languages](#alphabets-of-the-other-languages)
 - [Ready-made words](#ready-made-words)
 - [Train and share a pack](#train-and-share-a-pack)
 - [How it works](#how-it-works)
@@ -45,12 +46,12 @@ SayLess watches your hands through an ordinary webcam, turns what you sign into 
 
 | | |
 | --- | --- |
-| **Letters and handshapes** | The full ASL alphabet, J and Z included, and held shapes are read as soon as the webcam opens. |
-| **Ready-made words** | 107 words in ASL and two in ISL work with no recording. |
+| **Letters and handshapes** | The full ASL, Indian and German alphabets, nearly all of the British one, and part of the French, Japanese and Chinese ones are read as soon as the webcam opens. |
+| **Ready-made words** | 107 words in ASL and 53 in ISL work with no recording. |
 | **Lessons** | A Learn page teaches alphabets and words in all eight languages, with webcam practice and a quiz. |
 | **A signer that spells** | Type any word on the main page, and a 3D person fingerspells it and explains each letter. |
 | **Your own signs** | Record a moving sign a few times and train a small network on it in the browser. |
-| **Either hand, or both** | Sign with your left hand, your right hand or both. Two-handed letters, such as the British and Indian vowels, are read too. |
+| **Either hand, or both** | Sign with your left hand, your right hand or both. Two-handed letters, as in the British and Indian alphabets, are read too. |
 | **Text above your hand** | The letter or word being read is written above the hand that signs it, and turns green when it is added. |
 | **Whole sentences** | `ME STORE GO YESTERDAY` becomes "I went to the store yesterday." Lower your hands to finish a sentence and start the next. |
 | **A window of its own** | The webcam Studio fills a separate window, with a full screen button. |
@@ -63,7 +64,7 @@ SayLess watches your hands through an ordinary webcam, turns what you sign into 
 <sub>Recorded with the built-in simulated hand, which goes through the same recognition as a webcam. To try it, press <b>Use a simulated hand</b>.</sub>
 
 > [!IMPORTANT]
-> Only the [ready-made words](#ready-made-words) below work without recordings, and they miss some signs and sometimes react to signs they do not know. Every other moving sign needs your own recordings first. Only ASL has its [full alphabet](#the-asl-alphabet), and some letters are missed. The other languages read part of theirs with simple rules. This is not a certified interpreter. Please don't rely on SayLess for medical, legal or emergency communication.
+> Only the [ready-made words](#ready-made-words) below work without recordings, and they miss some signs and sometimes react to signs they do not know. Every other moving sign needs your own recordings first. Some letters of every alphabet are missed, and [French, Japanese and Chinese](#alphabets-of-the-other-languages) are only partly covered. This is not a certified interpreter. Please don't rely on SayLess for medical, legal or emergency communication.
 
 ## Quick start
 
@@ -122,7 +123,7 @@ Raise **Confidence needed** if you see wrong signs, or lower it if signs are mis
 | **DGS** | Alphabet with Ä, Ö, Ü and SCH | Pictures |
 | **CSL** | Alphabet with ZH, CH, SH, NG, Ê and Ü | Text from the official standard |
 
-Every language also has a short lesson on how its sentences work, with its source. The drawn signers follow recorded movements of real people, except for six ASL signs that were drawn from a written description and say so. Signs with no reliable, reusable source are left out, and the page says which. The webcam confirms only the [handshapes](#language-packs), [ASL letters](#the-asl-alphabet) and [ready-made words](#ready-made-words) that SayLess can read. You compare yourself with the example for the rest. A few minutes with a Deaf teacher will correct things this page cannot see.
+Every language also has a short lesson on how its sentences work, with its source. The drawn signers follow recorded movements of real people, except for six ASL signs that were drawn from a written description and say so. Signs with no reliable, reusable source are left out, and the page says which. The webcam confirms only the [handshapes](#language-packs), [letters](#alphabets-of-the-other-languages) and [ready-made words](#ready-made-words) that SayLess can read. You compare yourself with the example for the rest. A few minutes with a Deaf teacher will correct things this page cannot see.
 
 To add moving signs, see `tools/lesson-motion.py`, then list them in `signs.js`. Words are arranged in `lessons.js`, and sentences and grammar in `sentences.js`.
 
@@ -146,20 +147,20 @@ Most handshapes, and the movements of J and Z, come from public domain recording
 
 ![Handshapes read without training](assets/readme/handshapes.svg)
 
-These handshapes are read without training. Open palm works too, and the exact set depends on the language.
+These are read without training. Open palm works too, and the exact set depends on the language.
 
 | Pack | Hands | Voices | Built-in handshapes |
 | --- | --- | --- | --- |
 | **ASL** American | One | `en-US` | [All 26 letters](#the-asl-alphabet), I LOVE YOU |
-| **ISL** Indian | Two | `en-IN`, `hi-IN` | Vowels A E I O U, C, NAMASTE |
-| **BSL** British | Two | `en-GB` | Vowels A E I O U, C |
-| **Auslan** Australian | Two | `en-AU` | Vowels A E I O U, C |
-| **JSL** Japanese | One | `ja-JP` | Seven kana shapes |
-| **LSF** French | One | `fr-FR` | A B C I L O V W Y |
-| **DGS** German | One | `de-DE` | A B C I L O V W Y |
-| **CSL** Chinese | One or two | `zh-CN` | B C L O V W Y |
+| **ISL** Indian | One and two | `en-IN`, `hi-IN` | [All 26 letters](#alphabets-of-the-other-languages), numbers 3 to 9, NAMASTE |
+| **BSL** British | Two | `en-GB` | [25 letters](#alphabets-of-the-other-languages), all but J |
+| **Auslan** Australian | Two | `en-AU` | The same 25 letters |
+| **JSL** Japanese | One | `ja-JP` | [21 kana](#alphabets-of-the-other-languages) |
+| **LSF** French | One | `fr-FR` | [19 letters](#alphabets-of-the-other-languages) |
+| **DGS** German | One | `de-DE` | [All 26 letters and SCH](#alphabets-of-the-other-languages) |
+| **CSL** Chinese | One or two | `zh-CN` | [18 letters](#alphabets-of-the-other-languages) |
 
-Every pack also reads open palm, fist and thumbs up. To add another language, press **+ Add Language** under **Manage Languages**.
+Most packs also read open palm and thumbs up. Where those shapes are a letter or number, such as 5 in ISL, they are read as that. To add another language, press **+ Add Language** under **Manage Languages**.
 
 ## The ASL alphabet
 
@@ -188,6 +189,31 @@ The still letters were measured on three sets of hands. Each set was left out of
 
 To rebuild the networks, see `tools/train-letters.py`.
 
+## Alphabets of the other languages
+
+Hold each letter still for a moment. For a two-handed letter, bring both hands into view first and then together, so the tracker finds them both.
+
+| Language | Reads | Right | Wrong letter | Measured on people the network never saw |
+| --- | --- | --- | --- | --- |
+| **ISL** | A to Z, 3 to 9 | 93% | 1% | 700 photos of four people |
+| | two-handed letters only | 86% | 4% | 4,601 webcam frames from another collection |
+| **DGS** | A to Z and SCH | 89% | 3% | 5,171 photos of four people |
+| **BSL**, **Auslan** | A to Z without J | 66% | 6% | 86 photos of five people |
+| **LSF** | A B C D E I K L M N O R S U V W Y, and J and Z drawn in the air | not measured | | |
+| **JSL** | あいうえお か け さ た な に ぬ ひ ま む め や ら る れ わ | not measured | | |
+| **CSL** | A B C D G H I J K L M N O R V W X Y | not measured | | |
+
+"Right" means added correctly at the default 80% threshold. The rest were not added. Only hands that the tracker found were counted.
+
+- **Show both hands apart, then join them.** When two hands appear already touching, the tracker found both in only about 6 of 10 tests, and the hand it sees may then be read as a letter of its own, such as O for B.
+- **Ordinary signing rarely adds letters.** In 1,258 clips of Indian words, five numbers were added by mistake.
+- **ISL:** X, Y, R and Q are the weakest. The numbers 1, 2 and 0 look like I, V and O, and are read as those letters. The vowels are also read when you touch the fingertips of an open hand. Letters differ between regions of India.
+- **BSL and Auslan are an early version.** Few openly licensed photos of them exist. K, P and X are sometimes read as another letter, and L, R and Q are often missed.
+- **DGS:** R, U and O were often missed for some people. J and Z are read with the ASL movements, and were not tested on German signers. Ä, Ö and Ü are not read.
+- **LSF, JSL and CSL have no openly licensed recordings that we could find.** Their letters use the hands of German and Indian signers for handshapes that the languages share. That works for the letters listed, and leaves out the rest. If you sign one of these languages, please tell us what is wrong.
+
+To rebuild the networks, see `tools/train-alphabets.py`.
+
 ## Ready-made words
 
 ### ASL: 107 words
@@ -210,18 +236,22 @@ Measured at the default 80% threshold on 1,434 PopSign clips from ten people the
 - **It still guesses at some signs it does not know.** 24% of clips of other signs were read as one of these words, and 39% for signs it never met in training. Keep to the words above, or record your own.
 - **Left out because they were mixed up:** GOOD with THANK YOU, SCHOOL with PLAY, and TIME with NEED.
 
-### ISL: 2 words
+### ISL: 53 words
 
-| Word | Recognized | Tested on |
-| --- | --- | --- |
-| THANK YOU | 86% | 21 clips |
-| HELLO | 71% | 21 clips |
+| Recognized | Words |
+| --- | --- |
+| **90% or more** | COLD, HOW ARE YOU, MOTHER, PARK, PLANE, SCHOOL, SICK, WINDOW |
+| **70% to 90%** | ALRIGHT, BICYCLE, BUS, CITY, DOOR, FAST, FATHER, HOT, HOUSE, LIBRARY, MAN, RESTAURANT, SAD, TEACHER, TEMPLE, YEAR, YESTERDAY |
+| **50% to 70%** | BABY, BAD, BANK, BROTHER, FAMILY, HAPPY, HELLO, HE/SHE, HUSBAND, INDIA, ME/MY, MONTH, NEW, THANK YOU, THEY, TIME, TRAIN, WEEK, WIFE, YOUNG |
+| **Under 50%** | CAR, DOCTOR, IT, MARKET, OLD, SLOW, WOMAN, YOU |
 
-**ISL is an early version.** Its source has 21 clips a word from only about six people, and signs differ between regions of India. Signers were told apart by recording order, because the source does not name them. The words were mostly missed for one group of clips. About 4% of other signs wrongly added a word.
+**ISL is an early version.** Both hands are read. In tests on 1,018 clips, each time with about two people left out of training, 67% of signs were read right and 14% were read as a wrong word. About 27% of signs outside the list were also read as a word. Runs of three words came out fully right 22% to 39% of the time.
+
+Expect a little less than this. The words were chosen with the same tests, and signers were told apart by recording order because the source does not name them. The shipped network was trained on everyone. Its source has only about 20 clips a word, and signs differ between regions of India. The most common mix-ups are CAR with BUS, HE/SHE with THEY, THANK YOU with HAPPY, DOCTOR with SLOW, and ME with YOU.
 
 Your own recordings are used alongside these words, and win when a sign matches both. To improve a ready-made word, record it under **Train Language Pack** and train.
 
-Words left out: GOOD MORNING in ISL was often confused with GOOD AFTERNOON. No recordings with a suitable licence were found for WATER, HELP, YES and NO in ISL. I LOVE YOU and NAMASTE work as held poses.
+Words left out: GOOD MORNING, GOOD AFTERNOON, GOOD EVENING and GOOD NIGHT in ISL were often confused with each other. So were HOSPITAL, TODAY, FRIEND, SISTER and STUDENT, or they had too few clips. No recordings with a suitable licence were found for WATER, HELP, YES and NO in ISL. I LOVE YOU and NAMASTE work as held poses.
 
 To rebuild the networks, see `tools/extract-hands.py`, `tools/open-hands.py`, `tools/train-motion.py` and `tools/train-words.js`.
 
@@ -334,9 +364,10 @@ SayLess/
 ├── vision.js, overlay.js     Webcam tracking and drawing
 ├── features.js               Hand points to model inputs
 ├── static-classifier.js      Handshape rules and your own poses
-├── letter-model.js           The trained ASL alphabet
+├── letter-model.js           The trained one-handed alphabets
+├── two-hand-model.js         The Indian and British alphabets, made with both hands
 ├── letter-motion.js          J and Z, drawn in the air
-├── word-input.js             The signing hand and its place next to the face
+├── word-input.js             The hands and their place next to the face
 ├── lstm-model.js             Moving signs: training and prediction
 ├── decoder.js                Smoothing, holds and pauses
 ├── gloss-translator.js       Signs to sentences, online or offline
@@ -398,6 +429,13 @@ The ASL alphabet was trained on hand positions from these sources. No pictures o
 - [American Sign Language Letters](https://universe.roboflow.com/david-lee-d0rhs/american-sign-language-letters) by David Lee, public domain, and [ASL Alphabet Test](https://www.kaggle.com/datasets/danrasband/asl-alphabet-test) by Dan Rasband, CC0.
 - [SigNN Video Data](https://www.kaggle.com/datasets/signnteam/asl-sign-language-alphabet-videos-j-z) for J and Z, CC0, with PopSign ASL as examples of other movements.
 
+The other alphabets were trained on hand positions from these sources. No pictures or video are included.
+
+- **ISL**, and the letters that BSL shares with it: [ISL - Dataset of Alphabets and Numbers](https://www.kaggle.com/datasets/biswajit002/isl-dataset-of-alphabets-and-numbers) by Phinix-BI, MIT; [Indian Sign Language Dataset](https://www.kaggle.com/datasets/soumyakushwaha/indian-sign-language-dataset) by Soumya Kushwaha and [Indian Sign Language alphabet dataset](https://www.kaggle.com/datasets/priyavshah/indian-sign-language-alphabet-dataset-az) by Priyavshah, CC0; [NITJ-ISLC-CB](https://zenodo.org/records/21713512) by Nimratveer Bahia, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). INCLUDE supplied examples of hands that show no letter.
+- **BSL:** [BSL-Fingerspelling-Dataset](https://www.kaggle.com/datasets/alifsathar/bsl-fingerspelling-dataset) by Alif Sathar, Apache 2.0.
+- **DGS, LSF, JSL and CSL:** [Complete Manual Alphabet for German Sign Language](https://www.kaggle.com/datasets/schauerstoff/complete-manual-alphabet-for-german-sign-language) by schauerstoff, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), and [German Sign Language Alphabet](https://www.kaggle.com/datasets/moritzkronberger/german-sign-language) by Moritz Kronberger, CC0. These four model files are shared under CC BY-SA 4.0.
+- **Used only to test ISL:** [Multimodal Indian Sign Language Dataset](https://www.kaggle.com/datasets/sarthakhambir/multimodal-indian-sign-language-dataset) by Sarthak Hambir and [Indian Sign Language Hand Landmarks](https://www.kaggle.com/datasets/eraakash/indian-sign-language-hand-landmarks-dataset) by eraakash, both CC BY-SA 4.0.
+
 Lesson pictures and clips are credited beside each sign and stay under their own licenses. The drawn signers follow hand and arm positions from these sources. Again, no video is included.
 
 - [PopSign ASL v1.0 and v2.1](https://signdata.cc.gatech.edu), CC BY 4.0, as above.
@@ -407,4 +445,4 @@ Lesson pictures and clips are credited beside each sign and stay under their own
 
 The Indian alphabet pictures come from the [Multimodal Indian Sign Language Dataset](https://www.kaggle.com/datasets/sarthakhambir/multimodal-indian-sign-language-dataset) by Sarthak Hambir, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), resized.
 
-The code is under the [MIT](LICENSE) license.
+The code is under the [MIT](LICENSE) license, and the model files under the licenses named above.

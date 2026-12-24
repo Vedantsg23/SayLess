@@ -228,14 +228,32 @@ function readLetter(hand, pack, letters) {
 }
 
 /**
- * Recorded poses win when they are a good match. Otherwise the trained alphabet
- * decides, or the rules for languages without one.
+ * A trained two-handed alphabet. Namaste is not a letter, so the rules read it.
+ * They also know the vowels that are made by touching a fingertip, which many
+ * signers use in India too, and help where the networks are unsure of those.
  */
-export function classifyStatic(hands, vector, pack, knn, letters = null) {
+function readTwoHandedAlphabet(hands, pack, letters, one, time) {
+  const rule = hands.Left && hands.Right ? classifyRules(hands, pack) : null;
+  const clear = rule?.shape.startsWith("2H:") && rule.confidence >= 0.6 ? { ...rule, side: null } : null;
+  if (clear?.shape === "2H:NAMASTE") return clear;
+  const letter = letters.readHands(hands, one, time);
+  return clear && clear.confidence > (letter?.confidence ?? 0) ? clear : letter;
+}
+
+function readAlphabet(hands, pack, letters, time) {
+  const one = (hand) => readLetter(hand, pack, letters);
+  return letters.readHands
+    ? readTwoHandedAlphabet(hands, pack, letters, one, time)
+    : chooseHand(hands, one(hands.Left), one(hands.Right));
+}
+
+/**
+ * Recorded poses win when they are a good match. Otherwise the trained alphabet
+ * decides, or the rules for languages without one. `time` is the time of the
+ * frame, which helps two-handed alphabets when one hand hides the other.
+ */
+export function classifyStatic(hands, vector, pack, knn, letters = null, time = null) {
   const learned = knn.classify(vector);
   if (learned && learned.confidence >= 0.6) return learned;
-  const builtIn = letters
-    ? chooseHand(hands, readLetter(hands.Left, pack, letters), readLetter(hands.Right, pack, letters))
-    : classifyRules(hands, pack);
-  return builtIn ?? learned;
+  return (letters ? readAlphabet(hands, pack, letters, time) : classifyRules(hands, pack)) ?? learned;
 }

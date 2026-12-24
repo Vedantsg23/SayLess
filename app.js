@@ -314,7 +314,7 @@ function onTick(vector, frame, place = null) {
 }
 
 function readStatic(vector, frame) {
-  const reading = classifyStatic(frame.hands, vector.subarray(0, POSITION_VALUES), state.pack, knn, state.letters);
+  const reading = classifyStatic(frame.hands, vector.subarray(0, POSITION_VALUES), state.pack, knn, state.letters, frame.time);
   const blocked = frame.time < state.staticBlockedUntil;
   const { progress, commit } = hold.push(blocked ? null : reading, settings.threshold / 100, frame.time);
   if (commit) {
@@ -326,7 +326,10 @@ function readStatic(vector, frame) {
   state.side = reading?.side ?? null;
   if (reading) showReading("static", reading.label, `${Math.round(reading.confidence * 100)}% match, ${reading.confidence * 100 < settings.threshold ? "make it clearer or keep holding" : "hold to add"}`, progress);
   else if (state.letters?.awaitsStroke(frame.hands)) showReading("static", "J or Z", "Draw the letter in the air to add it", 0);
-  else showReading("static", hasHand(vector) ? "Unknown shape" : "No hand", hasHand(vector) ? "Capture it under Train to teach it" : "Show a hand to the camera", 0);
+  else if (state.letters?.readHands && countHands(frame.hands) === 1) {
+    // The tracker finds two hands more easily before they touch.
+    showReading("static", "One hand seen", "For a two-handed letter, show both hands apart, then join them", 0);
+  } else showReading("static", hasHand(vector) ? "Unknown shape" : "No hand", hasHand(vector) ? "Capture it under Train to teach it" : "Show a hand to the camera", 0);
 }
 
 /** J and Z are drawn in the air, so they are read from every frame, moving or not. */

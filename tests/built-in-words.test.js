@@ -23,7 +23,7 @@ for (const [code, words] of Object.entries(BUILT_IN_WORDS)) {
     assert.match(file.credit, /CC BY 4\.0/);
     const pack = BUILT_IN_PACKS.find((p) => p.code === code);
     for (const word of words) assert.ok(pack.words.includes(word), word);
-    const inputs = inputSize({ oneHand: file.input === "one-hand" });
+    const inputs = inputSize({ input: file.input });
     assert.deepEqual(file.weights.map((w) => w.shape), file.network === "motion" ? motionShapes(file, inputs) : lstmShapes(file, inputs));
     for (const w of file.weights) (file.half ? fromHalfBase64 : fromBase64)(w.data, w.shape.reduce((a, b) => a * b, 1));
   });

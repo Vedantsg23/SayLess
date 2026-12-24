@@ -11,8 +11,8 @@
 // people join the training and the test/ people are used to measure.
 //
 // INPUT=one-hand follows the signing hand and where it is next to the face,
-// which needs the face positions extract-hands.py writes. DROP=WORD,WORD leaves
-// words out, and keeps them as signs to ignore.
+// which needs the face positions extract-hands.py writes. INPUT=two-hand adds the
+// other hand. DROP=WORD,WORD leaves words out, and keeps them as signs to ignore.
 //
 // --export writes network inputs for tools/train-motion.py, and --measure tests
 // the file in MODEL instead of training one.
@@ -21,8 +21,10 @@
 //   ASL  tools/train-motion.py, whose header has the commands. WORDS were chosen
 //        on the val/ people with a smaller network that had learned from train/ only.
 //        ME was renamed ME/MY afterwards.
-//   ISL  EPOCHS=8 OTHER=4 WORD=24 START_FROM=asl.json, --final. Clips carry a
-//        "fold" number per signer, and FOLD=0 to 4 leaves one out to measure.
+//   ISL  INPUT=two-hand NETWORK=motion OTHER=4 WORD=22 PARTS=2 EPOCHS=9 GAINS=1.2
+//        THRESHOLDS=0.8 START_FROM=asl.json, --final. Clips carry a "fold" number
+//        per signer, and FOLD leaves one group out to measure. ME was renamed
+//        ME/MY afterwards. Mixed-up words were left out as for ASL.
 // The optional TFJS_FROM is a package.json next to an installed tfjs-node.
 
 import { createReadStream, openSync, readFileSync, writeFileSync, writeSync } from "node:fs";
@@ -33,14 +35,15 @@ import { FRAME_VALUES, FrameResampler, HAND_VALUES, hasHand, MANUAL_VALUES, moti
 import { BACKGROUND, buildModel, buildMotionModel, foldOthers, selectFeatures, sharpen } from "../lstm-model.js";
 import { fromBase64, fromHalfBase64, toBase64 } from "../storage.js";
 import { assignHands, HandSides } from "../vision.js";
-import { handPlaces, PLACE_VALUES, signingCoverage, signingSide, WORD_COVERAGE, WORD_VALUES, wordInput } from "../word-input.js";
+import { handPlaces, PLACE_VALUES, signingCoverage, signingSide, twoHandInput, WORD_COVERAGE, WORD_VALUES, wordInput } from "../word-input.js";
 
 const tf = createRequire(process.env.TFJS_FROM ?? import.meta.url)("@tensorflow/tfjs-node");
 const [input, code, output, ...flags] = process.argv.slice(2);
 const EPOCHS = Number(process.env.EPOCHS ?? 14);
 const OTHER = Number(process.env.OTHER ?? 5);
 const WORD = Number(process.env.WORD ?? 4);
-const ONE_HAND = process.env.INPUT === "one-hand";
+const ONE_HAND = ["one-hand", "two-hand"].includes(process.env.INPUT);
+const TWO_HANDS = process.env.INPUT === "two-hand";
 // "motion" uses the network of short movements, and gives every other sign its own output.
 const MOTION = process.env.NETWORK === "motion";
 const FILTERS = Number(process.env.FILTERS ?? 96);
@@ -53,7 +56,7 @@ const GAINS = (process.env.GAINS ?? "1").split(",").map(Number);
 const WORDS = process.env.WORDS && new Set(readFileSync(process.env.WORDS, "utf8").split("\n").filter(Boolean));
 const DROP = new Set((process.env.DROP ?? "").split(",").filter(Boolean));
 const seesEnough = (frames) => (ONE_HAND ? signingCoverage(frames) >= WORD_COVERAGE : frames.filter((f) => hasHand(f)).length >= WINDOW_FRAMES * 0.5);
-const WIDTH = ONE_HAND ? WORD_VALUES : MANUAL_VALUES;
+const WIDTH = TWO_HANDS ? WORD_VALUES * 2 : ONE_HAND ? WORD_VALUES : MANUAL_VALUES;
 const THRESHOLDS = (process.env.THRESHOLDS ?? "0.8,0.9,0.95").split(",").map(Number);
 // Other signs that never appear in training, to measure false alarms fairly.
 const isUnseenSign = (label) => [...label].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % 4 === 0;
@@ -91,7 +94,7 @@ function steps(clip, mirror, { speed = 1, tilt = 0, second = null } = {}) {
 
 const encode = (list) => {
   const frames = list.map((s) => s.vector);
-  if (ONE_HAND) return wordInput(frames, list.map((s) => s.place));
+  if (ONE_HAND) return (TWO_HANDS ? twoHandInput : wordInput)(frames, list.map((s) => s.place));
   const out = new Float32Array(WINDOW_FRAMES * FRAME_VALUES);
   frames.forEach((f, i) => out.set(f, i * FRAME_VALUES));
   return selectFeatures(out, MANUAL_VALUES);
@@ -105,7 +108,7 @@ function windows(clip, target, count) {
   // The one-hand input flips left hands itself, so mirrored copies add nothing.
   for (let take = 0; take < takes * 2; take += ONE_HAND ? 2 : 1) {
     const v = steps(clip, take % 2 === 1, take < 2 ? {} : {
-      speed: 0.8 + random() * 0.45, tilt: (random() - 0.5) * 0.35, second: MOTION ? [null, mirrorHand, restHand][Math.floor(random() * 3)] : null
+      speed: 0.8 + random() * 0.45, tilt: (random() - 0.5) * 0.35, second: TWO_HANDS ? [null, null, restHand][Math.floor(random() * 3)] : MOTION ? [null, mirrorHand, restHand][Math.floor(random() * 3)] : null
     });
     const seen = v.map((f, i) => (hasHand(f.vector) ? i : -1)).filter((i) => i >= 0);
     if (!seen.length || v.length < WINDOW_FRAMES) continue;
@@ -303,7 +306,8 @@ async function fit(items, words) {
     const k = Math.floor(random() * WINDOW_FRAMES);
     for (let i = 0; i < WINDOW_FRAMES; i++) {
       x.set(item.x.subarray(k * WIDTH, (k + 1) * WIDTH), i * WIDTH);
-      x.fill(0, i * WIDTH + (ONE_HAND ? HAND_VALUES : POSITION_VALUES), i * WIDTH + (ONE_HAND ? HAND_VALUES * 2 : MANUAL_VALUES));
+      if (!ONE_HAND) x.fill(0, i * WIDTH + POSITION_VALUES, i * WIDTH + MANUAL_VALUES);
+      else for (let hand = i * WIDTH; hand < (i + 1) * WIDTH; hand += WORD_VALUES) x.fill(0, hand + HAND_VALUES, hand + HAND_VALUES * 2);
     }
     items.push({ x, label: BACKGROUND });
   }
@@ -319,7 +323,12 @@ async function fit(items, words) {
     // A small language starts from a larger one's sense of hand movement.
     const from = JSON.parse(readFileSync(process.env.START_FROM, "utf8")).weights;
     const own = model.getWeights();
-    model.setWeights(own.map((w, i) => (w.shape.join() === from[i].shape.join() ? tf.tensor(fromBase64(from[i].data), w.shape) : w)));
+    model.setWeights(own.map((w, i) => {
+      if (w.shape.join() === from[i].shape.join()) return tf.tensor(fromBase64(from[i].data), w.shape);
+      if (!TWO_HANDS || i > 0) return w;
+      // What the larger language knows about its one hand goes to the signing hand.
+      return tf.concat([tf.tensor(fromBase64(from[i].data), from[i].shape), w.slice([0, WORD_VALUES, 0]).mul(0.3)], 1);
+    }));
   }
   const batch = 192;
   model.compile({ optimizer: tf.train.adam(0.001), loss: "categoricalCrossentropy", metrics: ["accuracy"] });
@@ -345,13 +354,13 @@ async function fit(items, words) {
         const view = ONE_HAND && turnedView();
         const nudge = [(random() - 0.5) * 0.3, (random() - 0.5) * 0.3, 0];
         for (let k = 0; k < item.x.length; k++) {
-          const column = k % WIDTH;
+          const column = k % (ONE_HAND ? WORD_VALUES : WIDTH);
           if (ONE_HAND && column >= HAND_VALUES * 2) {
             const flag = column >= HAND_VALUES * 2 + PLACE_VALUES;
-            const known = item.x[k - column + WIDTH - 1];
-            if (column === WIDTH - 2) x[at + k] = item.x[k];
+            const known = item.x[k - column + WORD_VALUES - 1];
+            if (column === WORD_VALUES - 2) x[at + k] = item.x[k];
             else x[at + k] = faceless || !known ? 0 : flag ? 1 : item.x[k] * scale + nudge[column - HAND_VALUES * 2];
-          } else if (view && item.x[k - column + WIDTH - 2]) {
+          } else if (view && item.x[k - column + WORD_VALUES - 2]) {
             // The same hand from a slightly different angle.
             const axis = column % 3;
             const row = k - axis;
@@ -441,6 +450,6 @@ for (gain of held.length ? GAINS : []) {
 }
 if (output && output !== "-") {
   const weights = model.getWeights().map((w) => ({ shape: w.shape, data: toBase64(w.dataSync()) }));
-  writeFileSync(output, JSON.stringify({ code, labels, ...(ONE_HAND && { input: "one-hand", gain: GAINS[0] }),
+  writeFileSync(output, JSON.stringify({ code, labels, ...(ONE_HAND && { input: process.env.INPUT, gain: GAINS[0] }),
     ...(MOTION ? { network: "motion", filters: FILTERS, others: model.others } : { units: UNITS }), weights }));
 }

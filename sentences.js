@@ -182,7 +182,7 @@ export const ASL_SENTENCES = [
 
 export const ISL_SENTENCES = [
   { id: "phrases", level: 3, title: "First phrases", note: "The recordings hold greetings, people, things and describing words. Question words and most verbs are not here yet.", signs: [
-    say("I am happy.", "I HAPPY", "There is no sign for \"am\"."),
+    say("I am happy.", "ME HAPPY", "There is no sign for \"am\"."),
     say("You are beautiful.", "YOU BEAUTIFUL"),
     say("Good morning, teacher.", "GOOD_MORNING TEACHER"),
     say("Hello, how are you?", "HELLO HOW_ARE_YOU"),
@@ -190,10 +190,10 @@ export const ISL_SENTENCES = [
     say("Good night, mother.", "GOOD_NIGHT MOTHER")
   ] },
   { id: "statements", level: 4, title: "Who, then what", note: "What you say about someone comes at the end.", signs: [
-    say("I am a teacher.", "I TEACHER"),
+    say("I am a teacher.", "ME TEACHER"),
     say("She is a doctor.", "SHE DOCTOR"),
-    say("He is my friend.", "HE I FRIEND", "Belonging is shown by pointing to the person it belongs to."),
-    say("My father is sick.", "I FATHER SICK"),
+    say("He is my friend.", "HE ME FRIEND", "Belonging is shown by pointing to the person it belongs to."),
+    say("My father is sick.", "ME FATHER SICK"),
     say("The house is big.", "HOUSE BIG"),
     say("The school is new.", "SCHOOL NEW")
   ] },
