@@ -236,6 +236,7 @@ class CanvasPlayer {
     this.position = 0;
     this.request = 0;
     this.length = 0;
+    this.range = null;
   }
 
   get ready() {
@@ -263,10 +264,11 @@ class CanvasPlayer {
     if (!this.playing) return;
     const frames = Math.min(100, time - (this.lastTime ?? time)) / 1000 * FPS * this.speed;
     this.lastTime = time;
-    const end = this.length + PAUSE_MS / 1000 * FPS * this.speed;
+    const [start, stop] = this.range ?? [0, this.length];
+    const end = stop + PAUSE_MS / 1000 * FPS * this.speed;
     const next = this.position + frames;
-    if (next > end && this.onend?.() === false) return this.stop();
-    this.position = next > end ? 0 : next;
+    if (next > end && !this.range && this.onend?.() === false) return this.stop();
+    this.position = next > end ? start : next;
     this.draw();
     this.request = requestAnimationFrame((t) => this.step(t));
   }
@@ -301,22 +303,35 @@ export class SentencePlayer extends CanvasPlayer {
     this.stop();
     this.frames = joinSigns(parts);
     this.length = this.frames.length;
+    this.range = null;
     this.position = at;
     this.shown = null;
     if (play) this.play();
     else this.draw();
   }
 
+  /** Repeats one sign of the sentence, or plays all of it again when `index` is null. */
+  focus(index) {
+    if (!this.ready || (index === null && !this.range)) return;
+    const from = index === null ? -1 : this.frames.findIndex((f) => f.index === index);
+    const next = from < 0 ? null : [from, this.frames.findLastIndex((f) => f.index === index) + 1];
+    if (next?.join() === this.range?.join()) return;
+    this.range = next;
+    this.position = this.playing ? next?.[0] ?? 0 : next ? (next[0] + next[1]) / 2 : 0;
+    this.draw();
+  }
+
   /** Jumps to the middle of a sign when paused, or to its start when playing. */
   jumpTo(index) {
     const own = this.frames.flatMap((f, i) => (f.index === index ? [i] : []));
     if (!own.length) return;
+    this.range = null;
     this.position = this.playing ? own[0] : own[Math.floor(own.length / 2)];
     this.draw();
   }
 
   paint(ctx, width, height) {
-    const at = Math.min(this.length - 1, this.position);
+    const at = Math.min((this.range?.[1] ?? this.length) - 1, this.position);
     const a = this.frames[Math.floor(at)];
     const b = this.frames[Math.ceil(at)];
     const t = at % 1;

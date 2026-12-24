@@ -79,6 +79,7 @@
 .gloss .now small { color: #e3f4fe; }
 .gloss .signed button { background: #d1fae5; color: #065f46; }
 .gloss .signed small { color: #065f46; }
+.gloss .next button { border-color: var(--blue); box-shadow: inset 0 0 0 1px var(--blue); }
 .script { display: grid; border-top: 1px solid var(--line); }
 .script button { display: grid; grid-template-columns: 26px 1fr; min-height: 44px; padding: 8px 6px; align-items: center; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--soft); text-align: left; }
 .script i { font: 600 0.9rem var(--display); font-style: normal; color: var(--blue); }
@@ -119,7 +120,9 @@
 .target small { font: 400 0.95rem/1.3 var(--body, inherit); color: var(--pale); }
 .read { position: absolute; left: 50%; bottom: 20px; width: max-content; max-width: calc(100% - 36px); margin: 0; padding: 6px 16px; background: rgba(4, 18, 31, 0.8); color: var(--paper); font-size: 1.05rem; text-align: center; translate: -50%; }
 .hold { position: absolute; left: 0; bottom: 0; width: 100%; height: 6px; background: var(--sky); transform: scaleX(0); transform-origin: 0 0; }
-.feedback { min-height: 3em; }
+.mirror .read { color: #fff; }
+.feedback { min-height: 3em; font-size: 1.12rem; }
+.learn-page .feedback { color: var(--text); }
 
 .tiles-title { font-size: clamp(1.5rem, 2.2vw, 2.2rem); margin-bottom: 16px; }
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); gap: 8px; }
@@ -150,10 +153,14 @@
 .say-status { align-self: center; color: var(--soft); }
 .samples { display: flex; flex-wrap: wrap; gap: 6px; }
 .samples button { font-size: 0.95rem; }
-.spoken { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 30px; align-items: start; scroll-margin: 20px; }
+.spoken { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; align-items: start; scroll-margin: 20px; }
 .spoken-text, .spoken-sentence { display: grid; gap: 16px; }
 .spoken-sentence + .spoken-sentence { margin-top: 30px; }
 .spoken-sentence h2 { font-size: clamp(1.7rem, 2.8vw, 2.8rem); }
+.stages { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 0; padding: 0; }
+.stages li { padding-top: 10px; border-top: 5px solid #c5e6f8; color: var(--soft); font-size: 0.95rem; }
+.stages [data-done=true] { border-color: var(--blue); }
+.stages [aria-current=step] { border-color: var(--sky); color: var(--text); font-weight: 600; }
 .rules { display: grid; gap: 8px; margin: 0; padding: 0 0 0 1.1em; }
 .rules li::marker { color: var(--blue); }
 .spoken-text .gaps { margin: 0; padding: 0; list-style: none; }

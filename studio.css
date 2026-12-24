@@ -119,6 +119,42 @@ input[type=range] { width: 100%; accent-color: var(--cyan); }
 .packs .active { color: var(--cyan); font-size: 0.88rem; }
 .status { min-height: 1.5em; margin-top: 16px; font-size: 0.92rem; color: #fcd34d; }
 
+/* Lessons beside the camera */
+.lesson-levels { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, auto); gap: 6px; margin: 16px 0 12px; }
+.lesson-levels button { position: relative; width: 100%; padding: 11px 0 8px; border: 0; background: none; color: var(--mist-soft); font-size: 0.84rem; text-align: left; }
+.lesson-levels button::before, .lesson-levels button::after { content: ""; position: absolute; left: 0; top: 0; width: 100%; height: 4px; background: rgba(148, 163, 184, 0.25); }
+.lesson-levels button::after { background: var(--cyan); transform: scaleX(var(--done, 0)); transform-origin: 0 0; }
+.lesson-levels [aria-current=step] { color: #fff; font-weight: 600; }
+#lesson-unit { width: 100%; }
+.lesson-example { position: relative; aspect-ratio: 4 / 3; max-height: 40vh; width: 100%; margin-top: 12px; overflow: hidden; border-radius: 10px; background: linear-gradient(#f9fdff, #cbeafb); color: var(--text); }
+.lesson-example canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.lesson-media { position: absolute; inset: 0; display: grid; place-items: center; padding: 16px 16px 48px; text-align: center; overflow: auto; }
+.lesson-media:empty { display: none; }
+.lesson-media :is(img, video) { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+.lesson-media img { mix-blend-mode: multiply; }
+.lesson-caption { position: absolute; left: 12px; top: 12px; display: grid; padding: 5px 12px; background: rgba(4, 18, 31, 0.86); color: var(--pale); font-size: 0.86rem; }
+.lesson-caption:empty { display: none; }
+.lesson-caption strong { font: 500 1.15rem/1.2 var(--display); color: #fff; }
+.lesson-tools { position: absolute; right: 12px; bottom: 12px; display: flex; gap: 6px; }
+.lesson-tools button { min-height: 32px; padding: 0 11px; border: 1px solid rgba(3, 105, 161, 0.3); border-radius: 6px; background: rgba(255, 255, 255, 0.9); font-size: 0.84rem; }
+.lesson-tools button[aria-pressed=true] { background: var(--blue); color: #fff; }
+.panel #lesson-title { margin: 16px 0 4px; font-size: 1.5rem; }
+.lesson-gloss { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.lesson-gloss li { display: grid; padding: 5px 11px; border: 1px solid var(--slate-line); border-radius: 6px; font-size: 0.92rem; line-height: 1.3; }
+.lesson-gloss small { color: var(--mist-soft); font-size: 0.8rem; }
+.lesson-gloss .now { background: rgba(56, 189, 248, 0.2); }
+.lesson-gloss .next { border-color: var(--cyan); }
+.lesson-gloss .signed { border-color: var(--emerald); background: rgba(52, 211, 153, 0.16); }
+.lesson-feedback { min-height: 3.1em; margin-bottom: 10px; color: #fff; }
+.lesson-target { position: absolute; left: 50%; top: 58px; display: grid; justify-items: center; width: max-content; max-width: calc(100% - 36px); padding: 8px 22px; border-radius: 10px; background: rgba(9, 14, 28, 0.82); color: var(--mist); text-align: center; translate: -50%; }
+.lesson-target[hidden] { display: none; }
+.lesson-target strong { font: 500 clamp(1.6rem, 3vw, 2.6rem)/1.15 var(--display); color: #fff; }
+.lesson-target small { color: var(--mist-soft); }
+.lesson-target[data-done=true] { background: #047857; }
+.viewport[data-source=none] .lesson-target { display: none; }
+.viewport.learning ~ .camera-controls #mode { display: none; }
+.viewport.learning .reading { max-width: min(560px, calc(100% - 64px)); }
+
 /* Dialogs */
 dialog { width: min(620px, calc(100vw - 32px)); padding: 30px; border: 1px solid var(--slate-line); border-radius: 14px; background: var(--slate-2); color: var(--mist); --focus: var(--cyan); }
 dialog::backdrop { background: rgba(4, 7, 15, 0.72); }
@@ -135,8 +171,10 @@ dialog .button.danger { background: var(--rose); border-color: var(--rose); colo
 .tabs { position: sticky; top: -8px; z-index: 1; background: #1b2745; }
 
 @media (max-width: 1500px) {
-  .tabs { gap: 22px; }
-  .tabs button { white-space: normal; text-align: left; font-size: 0.88rem; line-height: 1.25; }
+  .tabs { gap: 12px; justify-content: space-between; }
+  .tabs button { white-space: normal; text-align: left; font-size: 0.8rem; line-height: 1.25; }
+  .row.edits { gap: 5px; }
+  .edits .button { padding: 0 5px; font-size: 0.8rem; }
 }
 @media (max-width: 900px) {
   .studio { height: auto; min-height: 100dvh; }

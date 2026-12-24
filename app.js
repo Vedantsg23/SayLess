@@ -13,6 +13,8 @@ import { countHands, HandTracker } from "./vision.js";
 import { drawSkeleton, drawSolidHand, fitCanvas, HandCaption, MotionTrail, SIDE_COLORS } from "./overlay.js";
 import { MOVEMENTS, SimulatedSource } from "./sim-source.js";
 import * as store from "./storage.js";
+import { StudioLessons } from "./studio-lessons.js";
+import { brightness } from "./checker.js";
 import { handPlaces, signingSide } from "./word-input.js";
 
 const $ = (id) => document.getElementById(id);
@@ -31,6 +33,9 @@ const MIN_STROKE_CONFIDENCE = 0.9;
 const STROKE_START_MS = 2500;
 const STROKE_STARTS = { J: "I", Z: "D" };
 const AFTER_STROKE_MS = 600;
+const SLOW_CAMERA_FPS = 16;
+/** From this part of a hold on, the hand is making a letter and not a word. */
+const LETTER_UNDERWAY = 0.35;
 
 const tracker = new HandTracker();
 const simulator = new SimulatedSource();
@@ -45,6 +50,16 @@ const dynamic = new DynamicDecoder({ ignore: BACKGROUND });
 const cues = new CueDetector();
 const knn = new PoseKNN();
 const strokes = new StrokeDecoder();
+
+const LIGHT_EVERY_MS = 1000;
+const lessons = new StudioLessons(models, {
+  watching: () => state.source !== "none",
+  onmatch: (step) => {
+    const meaning = step.meaning && !step.spelling && step.meaning.toLowerCase() !== step.label.toLowerCase() ? `: ${step.meaning}` : "";
+    state.flashUntil = state.frame.time + COMMIT_FLASH_MS;
+    showReading("commit", `${step.label}${meaning}`, "Right", 1);
+  }
+});
 
 const settings = {
   pack: "ASL", mode: "auto", threshold: 80, endpoint: "", locales: {}, autoSpeak: false,
@@ -175,6 +190,7 @@ function useSource(source) {
   resetRecognition();
   loadBuiltInLetters();
   loadBuiltInWords();
+  lessons.cameraChanged();
 }
 
 /** Fetches the active language's trained alphabet the first time tracking needs it. */
@@ -223,6 +239,7 @@ function stopSource() {
   $("movement-field").hidden = true;
   $("non-manual").disabled = false;
   resetRecognition();
+  lessons.cameraChanged();
   setStart("Point your webcam at your hands", "Tracking runs on this device. Video is never uploaded or saved.");
 }
 
@@ -230,7 +247,7 @@ function setStart(title, text, busy = false) {
   $("start").hidden = false;
   $("start-title").textContent = title;
   $("start-text").textContent = text;
-  $("start-camera").disabled = $("start-sim").disabled = busy;
+  $("start-camera").disabled = $("start-learn").disabled = $("start-sim").disabled = busy;
 }
 
 function resetRecognition() {
@@ -279,6 +296,7 @@ function loop(now) {
       for (const tick of resampler.ticks(frame)) onTick(tick.vector, frame, handPlaces(tick));
       watchForPause(frame);
       readStrokes(frame);
+      if (lessons.active) checkLesson(frame, now);
     }
   } catch (error) {
     console.error(error);
@@ -291,6 +309,19 @@ function loop(now) {
   updateGauges(now);
 }
 
+let lightAt = 0;
+/** While a lesson is open, the camera only looks for the sign it asks for. */
+function checkLesson(frame, now) {
+  let light;
+  if (state.source === "camera" && now - lightAt > LIGHT_EVERY_MS) {
+    lightAt = now;
+    light = brightness($("video"));
+  }
+  lessons.push(frame, light);
+  const { goal, progress, message } = lessons.practice;
+  if (goal) showReading("static", goal.label, message, progress);
+}
+
 /** Runs 30 times a second, whatever the camera delivers. */
 function onTick(vector, frame, place = null) {
   state.tick++;
@@ -298,13 +329,19 @@ function onTick(vector, frame, place = null) {
   const moving = gate.push(motionEnergy(vector), frame.time);
   if (state.capture) state.capture(vector);
   // Training can stall the frame loop, which makes a moving hand look held.
-  if (state.recording || models.training) return;
+  if (state.recording || models.training || lessons.active) return;
 
   const trained = models.canRead(state.pack.code);
   const wantsStatic = settings.mode === "static" || (settings.mode === "auto" && !moving);
   const wantsDynamic = settings.mode === "dynamic" || (settings.mode === "auto" && moving);
 
-  if (wantsStatic) readStatic(vector, frame);
+  // A slow camera skips most of a movement, so it can look like a hand that is held still.
+  const skips = settings.mode === "auto" && !moving && frameTimes.length < SLOW_CAMERA_FPS;
+
+  if (wantsStatic) {
+    const holding = readStatic(vector, frame);
+    if (skips && trained && holding < LETTER_UNDERWAY) readDynamic(frame.time, { quiet: true });
+  }
   else hold.push(null, 1, frame.time);
 
   if (wantsDynamic) {
@@ -313,6 +350,7 @@ function onTick(vector, frame, place = null) {
   }
 }
 
+/** Returns how far the current hold has come, from 0 to 1. */
 function readStatic(vector, frame) {
   const reading = classifyStatic(frame.hands, vector.subarray(0, POSITION_VALUES), state.pack, knn, state.letters, frame.time);
   const blocked = frame.time < state.staticBlockedUntil;
@@ -321,7 +359,7 @@ function readStatic(vector, frame) {
     commitToken(commit, "static", frame.time);
     state.lastHeld = { label: commit, time: frame.time };
   }
-  if (frame.time < state.flashUntil) return;
+  if (frame.time < state.flashUntil) return progress;
   showMatches(reading ? [reading] : [], "static");
   state.side = reading?.side ?? null;
   if (reading) showReading("static", reading.label, `${Math.round(reading.confidence * 100)}% match, ${reading.confidence * 100 < settings.threshold ? "make it clearer or keep holding" : "hold to add"}`, progress);
@@ -330,11 +368,12 @@ function readStatic(vector, frame) {
     // The tracker finds two hands more easily before they touch.
     showReading("static", "One hand seen", "For a two-handed letter, show both hands apart, then join them", 0);
   } else showReading("static", hasHand(vector) ? "Unknown shape" : "No hand", hasHand(vector) ? "Capture it under Train to teach it" : "Show a hand to the camera", 0);
+  return progress;
 }
 
 /** J and Z are drawn in the air, so they are read from every frame, moving or not. */
 function readStrokes(frame) {
-  if (!state.letters || settings.mode === "dynamic" || state.recording || models.training) return;
+  if (!state.letters || settings.mode === "dynamic" || state.recording || models.training || lessons.active) return;
   strokes.threshold = Math.max(MIN_STROKE_CONFIDENCE, settings.threshold / 100);
   const found = strokes.push(frame, state.letters);
   if (!found || frame.time < state.staticBlockedUntil) return;
@@ -350,10 +389,11 @@ function readStrokes(frame) {
   state.staticBlockedUntil = frame.time + AFTER_STROKE_MS;
 }
 
-async function readDynamic(time) {
+/** `quiet` reads along behind the letters and only speaks up when a word is certain. */
+async function readDynamic(time, { quiet = false } = {}) {
   const tooFew = !models.seesEnough(state.pack.code, slidingWindow);
   if (!slidingWindow.full || tooFew) {
-    showReading("dynamic", tooFew ? "No hand" : "Filling window", "Keep the hand that signs in view for a second", 0);
+    if (!quiet) showReading("dynamic", tooFew ? "No hand" : "Filling window", "Keep the hand that signs in view for a second", 0);
     return;
   }
   if (state.tick % 2) return;
@@ -367,7 +407,7 @@ async function readDynamic(time) {
     strokes.reset();
     state.staticBlockedUntil = time + dynamic.cooldownMs;
   }
-  if (time < state.flashUntil) return;
+  if (quiet || time < state.flashUntil) return;
   showMatches(ranked.slice(0, 3), "dynamic");
   const [top] = ranked;
   state.side = SIDES[signingSide(slidingWindow.frames)];
@@ -383,7 +423,7 @@ function commitToken(label, kind, time) {
 
 /** Lowering both hands for a moment ends the sentence, like a full stop. */
 function watchForPause(frame) {
-  if (countHands(frame.hands) || state.recording) {
+  if (countHands(frame.hands) || state.recording || lessons.active) {
     state.handSeenAt = frame.time;
     return;
   }
@@ -468,7 +508,7 @@ function updateGauges(now) {
   const count = state.frame ? countHands(state.frame.hands) : 0;
   setText("hand-count", count === 1 ? "1 Hand" : `${count} Hands`);
   const moving = gate.moving;
-  setText("engine", state.recording ? "Recording" : models.training ? "Training" : settings.mode === "static" || (settings.mode === "auto" && !moving) ? "Static" : dynamic.cooldown(now) ? "Cooldown" : "LSTM");
+  setText("engine", state.recording ? "Recording" : models.training ? "Training" : lessons.active ? "Lesson" : settings.mode === "static" || (settings.mode === "auto" && !moving) ? "Static" : dynamic.cooldown(now) ? "Cooldown" : "LSTM");
   setText("window-count", `${slidingWindow.length}/${WINDOW_FRAMES} frames`);
   cells.forEach((cell, i) => cell.classList.toggle("on", i < slidingWindow.length));
   $("window-cells").classList.toggle("moving", moving);
@@ -638,6 +678,7 @@ async function usePack(code) {
   saveSettings();
   knn.load(data.poses);
   simulator.setPack(pack);
+  lessons.setPack(pack);
   resetRecognition();
   showMatches([], "static");
   const locale = $("locale");
@@ -1049,6 +1090,12 @@ function openTab(tab, focus = false) {
     t.tabIndex = on ? 0 : -1;
     $(t.getAttribute("aria-controls")).hidden = !on;
   }
+  const learning = tab.id === "tab-learn";
+  $("viewport").classList.toggle("learning", learning);
+  if (learning !== lessons.active) {
+    lessons.setActive(learning);
+    resetRecognition();
+  }
   if (focus) tab.focus();
 }
 
@@ -1057,6 +1104,10 @@ const arrowStep = (e) => ({ ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp:
 function bind() {
   const on = (id, event, handler) => $(id).addEventListener(event, handler);
   on("start-camera", "click", startCamera);
+  on("start-learn", "click", () => {
+    openTab($("tab-learn"));
+    startCamera();
+  });
   on("start-sim", "click", startSimulator);
   on("stop", "click", stopSource);
   if (document.fullscreenEnabled) {

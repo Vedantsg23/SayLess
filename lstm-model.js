@@ -62,6 +62,27 @@ export const BUILT_IN_WORDS = {
   ]
 };
 
+/**
+ * Outputs past the labels were trained as signs to ignore, but each stands for one
+ * word. They are too unsure to read freely. They do help to check a sign that a
+ * lesson asks for. Each lesson word is followed by its place among them.
+ */
+export const OTHER_OUTPUTS = {
+  ASL: {
+    FINE: 101, ANGRY: 172, SCARED: 229, GRANDMOTHER: 125, AUNT: 15, BOY: 40, WOMAN: 158, PEOPLE: 198, NURSE: 181, POLICE: 204,
+    WATCH: 170, LOOK: 170, THINK: 284, STAND: 264, RIDE: 222, MAKE: 173, TALK: 277, LISTEN: 166, HEAR: 134, OPEN: 185, CLOSE: 67,
+    HATE: 132, DRAW: 89, SING: 240, SWIM: 274, HUG: 142, FIX: 106, TODAY: 289, TIME: 1, TONIGHT: 291, DAY: 79, LATER: 161, AFTER: 4,
+    ROOM: 226, KITCHEN: 154, STREET: 269, PARTY: 192, PIZZA: 201, LUNCH: 171, DINNER: 81, CHICKEN: 60, CHEESE: 59, CANDY: 51,
+    JUICE: 150, TRAIN: 295, PLANE: 6, BUS: 47, CHAIR: 56, TABLE: 276, DOOR: 86, WINDOW: 313, SHOE: 233, DOG: 83, FISH: 104,
+    HORSE: 140, PIG: 200, RAIN: 219, SNOW: 251, RED: 220, YELLOW: 319, BLUE: 37, WHITE: 310, HOT: 141, BIG: 33, SMALL: 167,
+    SHORT: 234, QUIET: 217, CAREFUL: 52, WILL: 311, SAME: 228, ALL: 7, SOME: 259, LAST: 160, UP: 304, DOWN: 87, THAT: 281,
+    CHILDREN: 61, SCHOOL: 0, AGAIN: 5, HARD: 131, "I LOVE YOU": 143, BUT: 48, WHICH: 309, ANY: 12, BUY: 50, COOK: 72, BRING: 41,
+    CLEAN: 65, CHOOSE: 63, BOAT: 38, BALL: 17, BED: 25, COUCH: 257, ANIMAL: 11, BEFORE: 28
+  }
+};
+/** In the shipped file "no sign" and the outputs after it are held back by this much, to favour the words. */
+const HELD_BACK = 0.3;
+
 export const modelUrl = (code) => `indexeddb://sign-lstm-${code}`;
 /** `input` is "one-hand" or "two-hand" for ready-made words, see word-input.js. The user's own models have none. */
 export const inputSize = ({ nonManual, input }) =>
@@ -105,6 +126,12 @@ export function foldOthers(probabilities, count) {
   const out = Float32Array.from(probabilities.slice(0, count));
   for (let i = count; i < probabilities.length; i++) out[count - 1] += probabilities[i];
   return out;
+}
+
+/** The score of an ignored output, without what holds it back in the shipped file. */
+export function otherScore(scores, labelCount, index) {
+  const p = (scores[labelCount + index] ?? 0) / HELD_BACK;
+  return p / (1 - p * HELD_BACK + p);
 }
 
 /* ---------- Training data ---------- */
@@ -402,6 +429,42 @@ export class SignModels {
       outputs.forEach((o) => o?.dispose());
       this.busy = false;
     }
+  }
+
+  /**
+   * Runs the ready-made network for checking one expected sign. Takes network inputs
+   * and returns for each the plain score of every output, and what the network saw as
+   * a vector of length 1. Two people making the same sign give vectors that point the
+   * same way, also for signs that the network has no output for.
+   */
+  async look(code, inputs) {
+    const entry = this.builtIn.get(code);
+    if (!entry || this.busy || this.training || !inputs.length) return null;
+    this.busy = true;
+    const tf = globalThis.tf;
+    const size = inputSize(entry.meta);
+    entry.probe ??= tf.model({ inputs: entry.model.inputs, outputs: [entry.model.layers.find((l) => l.getClassName() === "Concatenate").output, entry.model.outputs[0]] });
+    const flat = new Float32Array(inputs.length * WINDOW_FRAMES * size);
+    inputs.forEach((input, i) => flat.set(input, i * WINDOW_FRAMES * size));
+    const outputs = tf.tidy(() => entry.probe.predict(tf.tensor3d(flat, [inputs.length, WINDOW_FRAMES, size])));
+    try {
+      const [seen, scores] = await Promise.all(outputs.map((o) => o.data()));
+      const [width, count] = [seen.length / inputs.length, scores.length / inputs.length];
+      return inputs.map((_, i) => {
+        const vector = seen.slice(i * width, (i + 1) * width);
+        const length = Math.hypot(...vector) || 1;
+        return { vector: vector.map((v) => v / length), scores: scores.slice(i * count, (i + 1) * count) };
+      });
+    } finally {
+      outputs.forEach((o) => o.dispose());
+      this.busy = false;
+    }
+  }
+
+  /** The network input a language's ready-made words take, from a window of frames. */
+  inputFor(code, window) {
+    const meta = this.builtIn.get(code)?.meta;
+    return meta ? WORD_INPUTS[meta.input](window.frames, window.places) : null;
   }
 
   /** Plain weight arrays for export. */
