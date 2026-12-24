@@ -70,6 +70,22 @@ export function fromBase64(text, expectedLength) {
   return out;
 }
 
+/** Numbers stored in two bytes each. The ready-made words come this way, which halves the download. */
+export function fromHalfBase64(text, expectedLength) {
+  const raw = atob(text);
+  if (raw.length % 2 || (expectedLength && raw.length !== expectedLength * 2)) throw new Error("Unexpected data length");
+  const out = new Float32Array(raw.length / 2);
+  for (let i = 0; i < out.length; i++) {
+    const high = raw.charCodeAt(i * 2 + 1);
+    const exponent = (high >> 2) & 31;
+    const fraction = ((high & 3) << 8) | raw.charCodeAt(i * 2);
+    if (exponent === 31) throw new Error("Data contains invalid numbers");
+    const size = exponent ? 2 ** (exponent - 15) * (1 + fraction / 1024) : 2 ** -14 * (fraction / 1024);
+    out[i] = high & 128 ? -size : size;
+  }
+  return out;
+}
+
 /* ---------- Import and export ---------- */
 
 export function toFile(pack, data, weights) {

@@ -3,7 +3,7 @@
 // Trained, stored and run entirely in the browser with TensorFlow.js.
 
 import { FRAME_VALUES, MANUAL_VALUES, POSITION_VALUES, WINDOW_FRAMES, motionEnergy } from "./features.js";
-import { fromBase64 } from "./storage.js";
+import { fromBase64, fromHalfBase64 } from "./storage.js";
 import { signingCoverage, WORD_COVERAGE, WORD_VALUES, wordInput } from "./word-input.js";
 
 const TFJS_URL = "https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js";
@@ -42,11 +42,16 @@ export function loadTensorFlow() {
 /** Languages that ship with ready-made words. The files are listed in assets/models. */
 export const BUILT_IN_WORDS = {
   ASL: [
-    "BABY", "BAD", "BATHROOM", "BOOK", "BYE", "CAN", "CAR", "COFFEE", "COLD", "DAD", "DOCTOR", "DRINK",
-    "EAT", "FINISH", "FRIEND", "GO", "HAPPY", "HAVE", "HE/SHE", "HELLO", "HELP", "HOME", "HOW", "HUNGRY",
-    "LIKE", "LOVE", "ME/MY", "MILK", "MOM", "MORE", "MORNING", "NEED", "NIGHT", "NO", "NOT", "NOW", "PLAY",
-    "PLEASE", "READ", "SAD", "SEE", "SICK", "SLEEP", "STOP", "STORE", "THANK YOU", "THIRSTY", "TIRED",
-    "TOMORROW", "WAIT", "WANT", "WATER", "WE", "WHAT", "WHERE", "WHO", "WHY", "WORK", "YES", "YESTERDAY"
+    "APPLE", "BABY", "BAD", "BATHROOM", "BECAUSE", "BETTER", "BOOK", "BROTHER", "BROWN", "BYE", "CAN",
+    "CAR", "CAT", "CHILD", "CHOCOLATE", "COFFEE", "COLD", "COMPUTER", "CRY", "DAD", "DEAF", "DIRTY",
+    "DOCTOR", "DRINK", "EAT", "FAST", "FIND", "FINISH", "FIRST", "FORGET", "FRIEND", "GIRL", "GO",
+    "GRANDPA", "HAPPY", "HAVE", "HE/SHE", "HELLO", "HELP", "HOME", "HOW", "HUNGRY", "HURRY", "HURT",
+    "LEARN", "LIKE", "LIVE", "LOUD", "LOVE", "MAN", "MANY", "ME/MY", "MILK", "MOM", "MORE", "MORNING",
+    "NAME", "NEED", "NEW", "NICE", "NIGHT", "NO", "NOT", "NOTHING", "NOW", "OLD", "ORANGE", "OUTSIDE",
+    "PHONE", "PLAY", "PLEASE", "PRETTY", "READ", "SAD", "SEE", "SHIRT", "SICK", "SISTER", "SIT", "SLEEP",
+    "SMILE", "SORRY", "STOP", "STORE", "STORY", "SUN", "TEACHER", "THANK YOU", "THIRSTY", "TIRED",
+    "TOMORROW", "TOOTHBRUSH", "WAIT", "WAKE", "WANT", "WASH", "WATER", "WE", "WHAT", "WHEN", "WHERE", "WHO",
+    "WHY", "WORK", "YES", "YESTERDAY", "YOU"
   ],
   ISL: ["HELLO", "THANK YOU"]
 };
@@ -267,7 +272,7 @@ export class SignModels {
     if (!response.ok) throw new Error(`The ready-made ${code} words could not be downloaded.`);
     const file = await response.json();
     if (this.builtIn.has(code)) return true;
-    const weights = file.weights.map((w) => ({ shape: w.shape, values: fromBase64(w.data) }));
+    const weights = file.weights.map((w) => ({ shape: w.shape, values: file.half ? fromHalfBase64(w.data) : fromBase64(w.data) }));
     const meta = {
       labels: file.labels, nonManual: false, oneHand: file.input === "one-hand", units: file.units, gain: file.gain,
       network: file.network, filters: file.filters, others: file.others
