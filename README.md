@@ -155,6 +155,8 @@ In a lesson the camera knows which sign to expect, so it can be more forgiving t
 | Other ISL signs | about 65% | 8% |
 | 67 ASL signs whose example is a drawing or comes from motion capture | about 28% | not reliable |
 
+**You can take your time.** A sign made slowly counts, and so does a sign with little movement, such as I, when you hold it still for a moment. For that, `likeness.js` compares your hand with the figure point by point. A sign that has to move still needs its movement.
+
 For the last two rows SayLess says that it is not sure and lets you decide. The check looks at your hands and where they are, not at your face, so raised eyebrows are up to you.
 
 To add moving signs, see `tools/lesson-motion.py`, then list them in `signs.js`. Words are arranged in `lessons.js`, and sentences and grammar in `sentences.js`.
@@ -270,6 +272,7 @@ Measured at the default 80% threshold on 1,434 PopSign clips from ten people the
 - **Either hand works.** With both hands making the sign, 80% were read. With the other hand resting in view, 81%.
 - **Whole sentences are harder.** In 445 runs of three signs, 89% of the signs were read, one wrong word was added in every eight runs, and 67% came out exactly right.
 - **A slow camera costs signs.** Webcams slow down in dim light. At 7 pictures a second, 33 of 45 signs were read in the Studio. Turn on a light in front of you if the FPS shown is below 15.
+- **Slow signs** are read from the last two seconds at double speed. On the Live tab a word still needs its movement: a hand held still is read as a letter.
 - **It still guesses at some signs it does not know.** 24% of clips of other signs were read as one of these words, and 39% for signs it never met in training. Keep to the words above, or record your own.
 - **Left out because they were mixed up:** GOOD with THANK YOU, SCHOOL with PLAY, and TIME with NEED.
 
@@ -392,6 +395,7 @@ SayLess/
 ├── signs.js                  The recorded signs, their meaning and credits
 ├── speak.html, speak.js      Type a sentence and watch it signed
 ├── practice.js, checker.js   Asks for a sign, checks it and says what to change
+├── likeness.js               Compares your hand with the figure, for held and slow signs
 ├── mirror.js, progress.js    The practice webcam, and which signs are learned
 ├── studio-lessons.js         The Learn to Sign tab of the Studio
 ├── gloss-writer.js           English to sign order
