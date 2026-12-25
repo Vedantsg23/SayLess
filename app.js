@@ -1,7 +1,7 @@
 // app.js
 // The studio: frame loop, recognition, recording, training and all controls.
 
-import { CueDetector, distance, FrameResampler, SlidingWindow, WINDOW_FRAMES, POSITION_VALUES, FRAME_VALUES, hasHand, motionEnergy, SIDES } from "./features.js";
+import { CueDetector, distance, doubleSpeed, FrameResampler, SlidingWindow, WINDOW_FRAMES, POSITION_VALUES, FRAME_VALUES, hasHand, motionEnergy, SIDES } from "./features.js";
 import { cleanLabel, createPack, HANDEDNESS, PackRegistry, STATIC_SETS } from "./language-packs.js";
 import { classifyStatic, PoseKNN } from "./static-classifier.js";
 import { BACKGROUND, BUILT_IN_WORDS, MIN_SAMPLES, SignModels } from "./lstm-model.js";
@@ -34,6 +34,7 @@ const STROKE_START_MS = 2500;
 const STROKE_STARTS = { J: "I", Z: "D" };
 const AFTER_STROKE_MS = 600;
 const SLOW_CAMERA_FPS = 16;
+const SLOW_CONFIDENCE = 0.9;
 /** From this part of a hold on, the hand is making a letter and not a word. */
 const LETTER_UNDERWAY = 0.35;
 
@@ -42,11 +43,14 @@ const simulator = new SimulatedSource();
 const models = new SignModels();
 const resampler = new FrameResampler();
 const slidingWindow = new SlidingWindow();
+/** Two seconds, to read a slow sign at double speed. */
+const longWindow = new SlidingWindow(WINDOW_FRAMES * 2);
 const trail = new MotionTrail();
 const caption = new HandCaption();
 const gate = new MotionGate();
 const hold = new HoldDecoder();
 const dynamic = new DynamicDecoder({ ignore: BACKGROUND });
+const slowDynamic = new DynamicDecoder({ ignore: BACKGROUND });
 const cues = new CueDetector();
 const knn = new PoseKNN();
 const strokes = new StrokeDecoder();
@@ -253,6 +257,8 @@ function setStart(title, text, busy = false) {
 function resetRecognition() {
   resampler.reset();
   slidingWindow.clear();
+  longWindow.clear();
+  slowDynamic.reset();
   trail.clear();
   caption.clear();
   state.caption = null;
@@ -326,6 +332,7 @@ function checkLesson(frame, now) {
 function onTick(vector, frame, place = null) {
   state.tick++;
   slidingWindow.push(vector, place);
+  longWindow.push(vector, place);
   const moving = gate.push(motionEnergy(vector), frame.time);
   if (state.capture) state.capture(vector);
   // Training can stall the frame loop, which makes a moving hand look held.
@@ -397,21 +404,39 @@ async function readDynamic(time, { quiet = false } = {}) {
     return;
   }
   if (state.tick % 2) return;
+  const { tick } = state;
   const code = state.pack.code;
   const reading = await models.predict(code, slidingWindow);
   // The language may have changed while the prediction was running.
   if (!reading || code !== state.pack.code || state.recording || state.source === "none") return;
   const { ranked, commit } = dynamic.push(reading.probabilities, reading.labels, settings.threshold / 100, time);
-  if (commit) {
-    commitToken(commit, "dynamic", time);
-    strokes.reset();
-    state.staticBlockedUntil = time + dynamic.cooldownMs;
-  }
+  if (commit) addWord(commit, time);
+  else if (tick % 4 === 0) await readSlowly(code, time);
   if (quiet || time < state.flashUntil) return;
   showMatches(ranked.slice(0, 3), "dynamic");
   const [top] = ranked;
   state.side = SIDES[signingSide(slidingWindow.frames)];
   showReading("dynamic", top.label === BACKGROUND ? "No sign" : top.label, `${Math.round(top.confidence * 100)}% confidence`, top.label === BACKGROUND ? 0 : top.confidence);
+}
+
+function addWord(label, time) {
+  commitToken(label, "dynamic", time);
+  strokes.reset();
+  state.staticBlockedUntil = time + dynamic.cooldownMs;
+  // What was seen up to here belongs to this word.
+  longWindow.clear();
+  slowDynamic.reset();
+}
+
+/** Looks at the last two seconds at double speed. This has to be surer, because it sees two quick signs as one. */
+async function readSlowly(code, time) {
+  if (longWindow.length < WINDOW_FRAMES * 1.5) return;
+  const reading = await models.predict(code, doubleSpeed(longWindow));
+  if (!reading || code !== state.pack.code || state.recording || state.source === "none") return;
+  const { commit } = slowDynamic.push(reading.probabilities, reading.labels, Math.max(SLOW_CONFIDENCE, settings.threshold / 100), time);
+  if (!commit) return;
+  dynamic.follow(commit, time);
+  addWord(commit, time);
 }
 
 function commitToken(label, kind, time) {

@@ -4,7 +4,8 @@
 // When an attempt does not count, this says what to change.
 
 import { HoldDecoder } from "./decoder.js";
-import { FrameResampler, FRAME_VALUES, handScale, HAND_VALUES, hasHand, POSITION_VALUES, SIDES, SlidingWindow, WINDOW_FRAMES } from "./features.js";
+import { doubleSpeed, FrameResampler, FRAME_VALUES, handScale, HAND_VALUES, hasHand, POSITION_VALUES, SIDES, SlidingWindow, WINDOW_FRAMES } from "./features.js";
+import { Likeness, momentsOf } from "./likeness.js";
 import { drawsLetter, knowsLetter } from "./letter-model.js";
 import { StrokeDecoder } from "./letter-motion.js";
 import { BACKGROUND, BUILT_IN_WORDS, OTHER_OUTPUTS, otherScore } from "./lstm-model.js";
@@ -144,10 +145,13 @@ export class SignChecker {
     this.strokes = new StrokeDecoder({ threshold: 0.75 });
     this.resampler = new FrameResampler();
     this.examples = new Map();
+    this.likeness = new Likeness();
+    this.moments = new Map();
     this.pack = null;
     this.item = null;
     this.letters = null;
     this.lettersFailed = false;
+    this.accepted = false;
     /** The sign that counted last, and when. */
     this.before = null;
     this.now = 0;
@@ -165,6 +169,20 @@ export class SignChecker {
   expect(item) {
     this.item = item;
     this.clear();
+    const way = this.way;
+    this.likeness.example = null;
+    if (way === "word" || way === "example") this.loadMoments(this.pack.code, item);
+  }
+
+  /** The figure to compare with. It is small and does not need the network. */
+  async loadMoments(code, item) {
+    const key = `${code}/${item.label}`;
+    try {
+      if (!this.moments.has(key)) this.moments.set(key, momentsOf(await loadSign(code, item.label)));
+      if (item === this.item) this.likeness.example = this.moments.get(key);
+    } catch (error) {
+      console.warn(`The figure of ${item.label} could not be compared:`, error);
+    }
   }
 
   get way() {
@@ -173,6 +191,12 @@ export class SignChecker {
 
   clear() {
     this.window = emptyWindow();
+    this.long = new SlidingWindow(WINDOW_FRAMES * 2);
+    this.looks = 0;
+    // The pose that just counted must not count for the next sign as well.
+    this.likeness.reset(this.accepted ? this.likeness.poses : undefined);
+    this.accepted = false;
+    this.held = 0;
     this.hold.reset();
     this.strokes.reset();
     this.resampler.reset();
@@ -193,15 +217,23 @@ export class SignChecker {
     for (const tick of this.resampler.ticks(frame)) {
       if (way === "pose") this.checkPose(tick.vector, frame);
       this.window.push(tick.vector, handPlaces(tick));
+      this.long.push(tick.vector, handPlaces(tick));
       this.ticks++;
     }
-    if (way === "word" || way === "example") this.checkMovement(frame.time);
+    if (way === "word" || way === "example") {
+      const { match, progress } = this.likeness.push(frame);
+      this.held = progress;
+      if (progress) this.onprogress(progress);
+      if (match) return this.accept(isRough(this.pack, this.item));
+      this.checkMovement(frame.time);
+    }
     else if (!way) this.noticeMovement(frame.time);
   }
 
   accept(rough = false) {
     const { item } = this;
     this.item = null;
+    this.accepted = true;
     this.before = { word: wordFor(this.pack.code, item), time: this.now };
     this.onprogress(1);
     this.onaccept(item, rough);
@@ -267,7 +299,8 @@ export class SignChecker {
     try {
       const example = await this.example(code, item.label);
       if (item !== this.item) return;
-      const input = models.inputFor(code, window);
+      // Every second look is at double speed, for signs that are made slowly.
+      const input = models.inputFor(code, this.looks++ % 2 ? doubleSpeed(this.long) : window);
       const [view] = await models.look(code, [input]) ?? [];
       if (!view || item !== this.item) return;
       const { close, sure, other } = this.judge(view, example);
@@ -275,7 +308,7 @@ export class SignChecker {
       if (close >= this.attempt.best) Object.assign(this.attempt, { best: close, input, other });
       this.hits = this.hits.filter((t) => time - t < READINGS_MS);
       if (sure) this.hits.push(time);
-      this.onprogress(Math.min(1, Math.max(close * 0.6, this.hits.length / READINGS)));
+      this.onprogress(Math.min(1, Math.max(this.held, close * 0.6, this.hits.length / READINGS)));
       if (this.hits.length >= READINGS) return this.accept(isRough(this.pack, item));
       if (time - this.attempt.since > TRY_AGAIN_MS) this.advise();
     } catch (error) {
@@ -317,7 +350,8 @@ export class SignChecker {
     this.attempt = null;
     if (!attempt?.input || this.isLeftover(attempt)) return;
     const example = this.examples.get(`${this.pack.code}/${item.label}`);
-    const change = example?.summary && whatToChange(summarize(attempt.input), example.summary);
+    const change = this.likeness.advise() ?? (example?.summary && whatToChange(summarize(attempt.input), example.summary));
+    this.likeness.best = null;
     if (change) this.onhint(`Not quite ${item.label}. ${change}`);
     else if (attempt.other) this.onhint(`That looked more like ${attempt.other}. Watch ${item.label} again and compare.`);
     else if (isRough(this.pack, item)) this.onhint(`I am not sure about ${item.label}. Try once more. If it already matches the figure, go on yourself.`);

@@ -70,6 +70,14 @@ export class DynamicDecoder {
     return { ranked, commit: null };
   }
 
+  /** Another reader has just added this word, so it must not be added again. */
+  follow(label, time) {
+    this.smoother.clear();
+    this.last = label;
+    this.released = false;
+    this.readyAt = time + this.cooldownMs;
+  }
+
   /** Reads no word at all for a full cooldown. */
   pause(time) {
     this.smoother.clear();

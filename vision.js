@@ -131,8 +131,10 @@ export class HandTracker {
     } catch (error) {
       throw new Error("MediaPipe could not be downloaded. Check your connection and try again.", { cause: error });
     }
+    // The usual 0.5 misses hands that are far away or in dim light. On films of signers,
+    // 0.3 found them and did not see more hands where there were none.
     this.hand = await this.create(this.library.HandLandmarker, HAND_MODEL, {
-      numHands: 2, minHandDetectionConfidence: 0.5, minHandPresenceConfidence: 0.5, minTrackingConfidence: 0.5
+      numHands: 2, minHandDetectionConfidence: 0.3, minHandPresenceConfidence: 0.3, minTrackingConfidence: 0.3
     });
   }
 

@@ -206,6 +206,25 @@ export class SlidingWindow {
   }
 }
 
+/**
+ * The same window at double speed: every second frame of twice as many. A sign that
+ * was made slowly then looks like one at the pace the networks learned.
+ */
+export function doubleSpeed(long) {
+  const window = new SlidingWindow();
+  const { frames, places } = long;
+  for (let i = frames.length - 1 - (WINDOW_FRAMES - 1) * 2; i < frames.length; i += 2) {
+    if (i < 0) {
+      window.push(new Float32Array(FRAME_VALUES));
+      continue;
+    }
+    const frame = Float32Array.from(frames[i]);
+    if (i) for (let k = POSITION_VALUES; k < MANUAL_VALUES; k++) frame[k] = Math.max(-MAX_VELOCITY, Math.min(MAX_VELOCITY, frame[k] + frames[i - 1][k]));
+    window.push(frame, places[i]);
+  }
+  return window;
+}
+
 /* ---------- Non-manual markers ---------- */
 
 const blend = (shapes, name) => shapes.find((s) => s.categoryName === name)?.score ?? 0;
